@@ -1,0 +1,11 @@
+!.gitignore
+!README.md
+!docs/
+!docs/**
+!apps/
+!apps/mobile/
+!apps/mobile/**
+
+apps/mobile/node_modules/
+apps/mobile/.expo/
+apps/mobile/dist/
