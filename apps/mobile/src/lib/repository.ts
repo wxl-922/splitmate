@@ -9,6 +9,7 @@ import type {
   Bill,
   BillDetails,
   BillDraft,
+  BillParticipant,
   EditableAllocation,
   Group,
   GroupDetail,
@@ -114,10 +115,7 @@ function mapBill(row: BillRow): Bill {
   };
 }
 
-function mapAllocation(row: AllocationRow): Allocation & {
-  memberName: string;
-  memberAvatar: string;
-} {
+function mapAllocation(row: AllocationRow): BillParticipant {
   return {
     id: row.id,
     billId: row.bill_id,
@@ -133,7 +131,7 @@ function mapAllocation(row: AllocationRow): Allocation & {
 
 function buildEditableAllocations(
   members: Member[],
-  existingAllocations: Array<Allocation & { memberName: string; memberAvatar: string }>
+  existingAllocations: BillParticipant[]
 ) {
   const allocationMap = new Map(existingAllocations.map((allocation) => [allocation.memberId, allocation]));
 

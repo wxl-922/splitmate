@@ -108,6 +108,9 @@ export const sharedStyles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 14,
   },
+  multilineInput: {
+    minHeight: 108,
+  },
   fieldGroup: {
     gap: 8,
   },
@@ -130,16 +133,23 @@ export const sharedStyles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#d96b43',
     borderRadius: 18,
+    paddingHorizontal: 20,
     paddingVertical: 14,
   },
   memberPrimaryButton: {
     minWidth: 132,
     paddingHorizontal: 20,
   },
+  choiceButtonLabel: {
+    fontSize: 14,
+  },
   primaryButtonLabel: {
     color: '#fffaf3',
     fontSize: 16,
     fontWeight: '800',
+  },
+  primaryButtonDisabled: {
+    backgroundColor: '#cbbfad',
   },
   dangerButton: {
     alignItems: 'center',
@@ -231,6 +241,37 @@ export const sharedStyles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
+  errorText: {
+    color: '#a64034',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  aiResultWrap: {
+    backgroundColor: '#f8f1e7',
+    borderRadius: 18,
+    gap: 8,
+    padding: 14,
+  },
+  aiResultTitle: {
+    color: '#1f2a36',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  aiResultList: {
+    gap: 6,
+  },
+  aiResultCompareList: {
+    gap: 14,
+  },
+  aiResultLine: {
+    color: '#2a3140',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  aiResultDetailGroup: {
+    gap: 8,
+    paddingTop: 4,
+  },
   statsRow: {
     flexDirection: 'row',
     gap: 10,
@@ -259,6 +300,16 @@ export const sharedStyles = StyleSheet.create({
     gap: 12,
   },
   memberFormActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  choicePanel: {
+    backgroundColor: '#f8f1e7',
+    borderRadius: 18,
+    gap: 10,
+    padding: 14,
+  },
+  choiceButtonRow: {
     flexDirection: 'row',
     gap: 10,
   },
@@ -339,6 +390,11 @@ export const sharedStyles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 14,
+  },
+  choiceSecondaryButton: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 14,
   },
   secondaryActionButtonLabel: {
     color: '#68462e',

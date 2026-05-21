@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -50,7 +50,7 @@ type SplitmateContextValue = {
   setGroupNameInput: (value: string) => void;
   setMemberName: (value: string) => void;
   setMemberAvatar: (value: string) => void;
-  setBillDraft: (draft: BillDraft | null) => void;
+  setBillDraft: Dispatch<SetStateAction<BillDraft | null>>;
   toggleLanguage: () => void;
   refreshGroups: () => void;
   refreshGroup: (groupId: string) => void;
@@ -310,24 +310,6 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     });
 
     return sanitized;
-  }
-
-  function updateAllocationSection(
-    section: AllocationSectionName,
-    transform: (entries: EditableAllocation[]) => EditableAllocation[]
-  ) {
-    if (!billDraft) {
-      return;
-    }
-
-    const nextEntries = transform(billDraft[section]);
-    setBillDraft({
-      ...billDraft,
-      [section]: syncAllocationInputs(
-        nextEntries,
-        activeAllocationInput?.section === section ? activeAllocationInput : undefined
-      ),
-    });
   }
 
   function addAllocationMember(section: AllocationSectionName, memberId: string) {

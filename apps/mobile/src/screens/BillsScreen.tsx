@@ -1,6 +1,6 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { ScreenScaffold } from '../components/ScreenScaffold';
@@ -14,6 +14,7 @@ import { styles } from './BillsScreen.styles';
 type BillsScreenProps = StackScreenProps<RootStackParamList, 'Bills'>;
 
 export function BillsScreen({ navigation, route }: BillsScreenProps) {
+  const [isCreateChoiceOpen, setIsCreateChoiceOpen] = useState(false);
   const {
     groupDetail,
     billSearchQuery,
@@ -32,7 +33,10 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
   );
 
   useEffect(() => {
-    return () => setBillSearchQuery('');
+    return () => {
+      setBillSearchQuery('');
+      setIsCreateChoiceOpen(false);
+    };
   }, []);
 
   const filteredBills = useMemo(() => {
@@ -65,6 +69,20 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
     }
   }
 
+  function handleOpenCreateChoice() {
+    setIsCreateChoiceOpen((current) => !current);
+  }
+
+  function handleCreateManually() {
+    setIsCreateChoiceOpen(false);
+    openBillEditor();
+  }
+
+  function handleCreateWithAi() {
+    setIsCreateChoiceOpen(false);
+    navigation.navigate('AiBillCreation', { groupId });
+  }
+
   if (!groupDetail || groupDetail.group.id !== groupId) {
     return <ScreenScaffold />;
   }
@@ -74,11 +92,40 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
       <SectionCard
         title={copy.billsSectionTitle}
         action={
-          <Pressable onPress={() => openBillEditor()} style={styles.ghostButton}>
+          <Pressable onPress={handleOpenCreateChoice} style={styles.ghostButton}>
             <Text style={styles.ghostButtonLabel}>{copy.newBillAction}</Text>
           </Pressable>
         }
       >
+        {isCreateChoiceOpen ? (
+          <View style={styles.choicePanel}>
+            <Text style={styles.selectorTitle}>{copy.chooseBillCreationTitle}</Text>
+            <View style={styles.choiceButtonRow}>
+              <Pressable
+                onPress={handleCreateManually}
+                style={[styles.secondaryActionButton, styles.choiceSecondaryButton]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[styles.secondaryActionButtonLabel, styles.choiceButtonLabel]}
+                >
+                  {copy.createManually}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={handleCreateWithAi}
+                style={[styles.secondaryActionButton, styles.choiceSecondaryButton]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[styles.secondaryActionButtonLabel, styles.choiceButtonLabel]}
+                >
+                  {copy.createWithAi}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         <TextInput
           onChangeText={setBillSearchQuery}
           placeholder={copy.searchBillsPlaceholder}

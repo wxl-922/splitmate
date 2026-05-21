@@ -55,17 +55,12 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
     const savedGroupId = saveCurrentBill();
 
     if (savedGroupId) {
-      if (navigation.canGoBack()) {
-        navigation.goBack();
-        return;
-      }
-
       if (returnTo === 'bills') {
-        navigation.navigate('Bills', { groupId: savedGroupId });
+        navigation.popTo('Bills', { groupId: savedGroupId });
         return;
       }
 
-      navigation.navigate('GroupDetail', { groupId: savedGroupId });
+      navigation.popTo('GroupDetail', { groupId: savedGroupId });
     }
   }
 

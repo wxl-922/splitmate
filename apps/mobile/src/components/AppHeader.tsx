@@ -10,6 +10,7 @@ function getTitle(
   appTitle: string,
   membersLabel: string,
   billsLabel: string,
+  aiBillCreationTitle: string,
   newBillLabel: string,
   groupName?: string,
   persistedBillName?: string,
@@ -25,6 +26,10 @@ function getTitle(
 
   if (routeName === 'Bills') {
     return groupName ?? billsLabel;
+  }
+
+  if (routeName === 'AiBillCreation') {
+    return aiBillCreationTitle;
   }
 
   if (routeName === 'BillEditor') {
@@ -47,6 +52,7 @@ export function AppHeader({ navigation, route }: StackHeaderProps) {
     copy.appTitle,
     copy.members,
     copy.bills,
+    copy.aiBillCreationTitle,
     copy.newBill,
     groupDetail?.group.name,
     persistedBillName,

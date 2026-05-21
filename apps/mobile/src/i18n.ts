@@ -36,7 +36,20 @@ export type AppCopy = {
   noMembersYet: string;
   billsSectionTitle: string;
   newBillAction: string;
+  chooseBillCreationTitle: string;
+  createManually: string;
+  createWithAi: string;
   searchBillsPlaceholder: string;
+  aiBillCreationTitle: string;
+  aiBillCreationPlaceholder: string;
+  aiBillCreationAction: string;
+  aiBillCreationResultTitle: string;
+  aiBillCreationUseDraftAction: string;
+  aiBillCreationPaidByLabel: string;
+  aiBillCreationSharedByLabel: string;
+  aiBillCreationSharedByDefaultAll: string;
+  aiBillCreationDateLabel: string;
+  aiBillCreationEmptyPrompt: string;
   noBillsYet: string;
   noMatchingBills: string;
   billBasics: string;
@@ -127,7 +140,21 @@ const translations: Record<AppLanguage, AppCopy> = {
     noMembersYet: 'No members yet',
     billsSectionTitle: 'Bills',
     newBillAction: 'New bill',
+    chooseBillCreationTitle: 'Create bill',
+    createManually: 'Manual',
+    createWithAi: 'AI',
     searchBillsPlaceholder: 'Search bills',
+    aiBillCreationTitle: 'Create from description',
+    aiBillCreationPlaceholder:
+      'Example: Yesterday Zhang San and Li Si had hot pot, Zhang San paid 180',
+    aiBillCreationAction: 'Create draft',
+    aiBillCreationResultTitle: 'Review draft',
+    aiBillCreationUseDraftAction: 'Use draft',
+    aiBillCreationPaidByLabel: 'Paid by',
+    aiBillCreationSharedByLabel: 'Shared by',
+    aiBillCreationSharedByDefaultAll: 'All current members',
+    aiBillCreationDateLabel: 'Date',
+    aiBillCreationEmptyPrompt: 'Enter an expense description first.',
     noBillsYet: 'No bills yet',
     noMatchingBills: 'No matching bills',
     billBasics: 'Bill basics',
@@ -218,7 +245,20 @@ const translations: Record<AppLanguage, AppCopy> = {
     noMembersYet: '还没有成员',
     billsSectionTitle: '账单',
     newBillAction: '新建账单',
+    chooseBillCreationTitle: '创建账单',
+    createManually: '手动',
+    createWithAi: 'AI',
     searchBillsPlaceholder: '搜索账单',
+    aiBillCreationTitle: '根据描述创建账单',
+    aiBillCreationPlaceholder: '例如：昨天张三和李四吃火锅，张三付了180',
+    aiBillCreationAction: '生成草稿',
+    aiBillCreationResultTitle: '检查账单草稿',
+    aiBillCreationUseDraftAction: '使用草稿',
+    aiBillCreationPaidByLabel: '付款人',
+    aiBillCreationSharedByLabel: '分摊人',
+    aiBillCreationSharedByDefaultAll: '全部当前成员',
+    aiBillCreationDateLabel: '日期',
+    aiBillCreationEmptyPrompt: '请先输入一段费用描述。',
     noBillsYet: '还没有账单',
     noMatchingBills: '没有匹配的账单',
     billBasics: '账单信息',

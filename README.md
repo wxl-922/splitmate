@@ -23,6 +23,7 @@ That means v1 is a local-only mobile app. FastAPI and PostgreSQL stay in the rep
 - Create a group with friends
 - Add members with name and avatar
 - Create bills with a name, total amount, and one or more payers
+- Create bill drafts from a natural-language description when AI is configured
 - Split bills evenly by default
 - Edit bill participants and per-person amounts
 - Automatically rebalance remaining amount across non-manual participants
@@ -48,6 +49,7 @@ The first implementation pass is now in place for the mobile app:
 - create groups locally on-device
 - add members with name and avatar
 - create and edit multiple bills per group
+- create bill drafts from natural-language descriptions with Qwen when `EXPO_PUBLIC_QWEN_API_KEY` is set
 - support multiple payers per bill
 - evenly split payments and shares by default
 - rebalance remaining amounts after manual edits

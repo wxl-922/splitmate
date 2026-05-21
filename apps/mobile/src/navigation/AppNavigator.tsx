@@ -2,6 +2,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 
 import { AppHeader } from '../components/AppHeader';
+import { AiBillCreationScreen } from '../screens/AiBillCreationScreen';
 import { BillEditorScreen } from '../screens/BillEditorScreen';
 import { BillsScreen } from '../screens/BillsScreen';
 import { GroupDetailScreen } from '../screens/GroupDetailScreen';
@@ -25,6 +26,7 @@ export function AppNavigator() {
         <Stack.Screen name="GroupDetail" component={GroupDetailScreen} />
         <Stack.Screen name="Members" component={MembersScreen} />
         <Stack.Screen name="Bills" component={BillsScreen} />
+        <Stack.Screen name="AiBillCreation" component={AiBillCreationScreen} />
         <Stack.Screen name="BillEditor" component={BillEditorScreen} />
       </Stack.Navigator>
     </NavigationContainer>

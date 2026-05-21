@@ -28,6 +28,7 @@ Build a first version of Splitmate that works fully offline on iOS and Android, 
 4. Create/edit member
 5. Create/edit bill
 6. Settlement summary
+7. AI-assisted bill creation from a natural-language description, available when a Qwen API key is configured
 
 ## Local data model
 
@@ -87,6 +88,8 @@ When a new bill is created:
 - all current group members are included by default
 - selected payers are split evenly by default
 - each included member gets an even split by default
+
+Users can also start from a natural-language description. The app asks AI to produce a bill draft with title, date, total, payers, and participants, then opens the normal bill editor so the user can review and save it. Manual bill creation remains the offline path; AI-assisted creation requires network access and `EXPO_PUBLIC_QWEN_API_KEY`.
 
 ## Editing rules
 
@@ -182,9 +185,8 @@ Net:
 
 One valid minimized settlement:
 
-- A sends B 1
-- C sends A 3
-- C sends B 4
+- C sends A 2
+- C sends B 5
 
 ## Delivery phases
 
