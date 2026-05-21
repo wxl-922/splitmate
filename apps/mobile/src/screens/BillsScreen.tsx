@@ -129,7 +129,7 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
         <TextInput
           onChangeText={setBillSearchQuery}
           placeholder={copy.searchBillsPlaceholder}
-          placeholderTextColor="#9b8f7b"
+          placeholderTextColor="#8a8a8a"
           style={styles.textInput}
           value={billSearchQuery}
         />

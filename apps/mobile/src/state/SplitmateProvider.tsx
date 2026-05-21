@@ -125,7 +125,7 @@ function validateDraft(draft: BillDraft, copy: AppCopy) {
 
 export function SplitmateProvider({ children }: { children: ReactNode }) {
   const [isReady, setIsReady] = useState(false);
-  const [language, setLanguage] = useState<AppLanguage>('en');
+  const [language, setLanguage] = useState<AppLanguage>('zh');
   const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [groupDetail, setGroupDetail] = useState<GroupDetail | null>(null);
   const [billDraft, setBillDraft] = useState<BillDraft | null>(null);

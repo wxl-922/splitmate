@@ -27,7 +27,7 @@ export function GroupsScreen({ navigation }: GroupsScreenProps) {
         <TextInput
           onChangeText={setNewGroupName}
           placeholder={copy.groupNamePlaceholder}
-          placeholderTextColor="#9b8f7b"
+          placeholderTextColor="#8a8a8a"
           style={styles.textInput}
           value={newGroupName}
         />

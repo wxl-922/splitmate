@@ -16,11 +16,12 @@ export function AppNavigator() {
   return (
     <NavigationContainer>
       <Stack.Navigator
-        initialRouteName="Groups"
-        screenOptions={{
-          cardStyle: { backgroundColor: '#f6efe2' },
-          header: (props) => <AppHeader {...props} />,
-        }}
+      initialRouteName="Groups"
+      screenOptions={{
+        animation: 'slide_from_right',
+        cardStyle: { backgroundColor: '#f4f4f4' },
+        header: (props) => <AppHeader {...props} />,
+      }}
       >
         <Stack.Screen name="Groups" component={GroupsScreen} />
         <Stack.Screen name="GroupDetail" component={GroupDetailScreen} />

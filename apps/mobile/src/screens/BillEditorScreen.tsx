@@ -90,7 +90,7 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
           <TextInput
             onChangeText={(value) => setBillDraft({ ...billDraft, name: value })}
             placeholder={copy.billNamePlaceholder}
-            placeholderTextColor="#9b8f7b"
+            placeholderTextColor="#8a8a8a"
             style={styles.textInput}
             value={billDraft.name}
           />
@@ -101,7 +101,7 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
             keyboardType="decimal-pad"
             onChangeText={updateDraftTotal}
             placeholder="0.00"
-            placeholderTextColor="#9b8f7b"
+            placeholderTextColor="#8a8a8a"
             style={styles.textInput}
             value={billDraft.totalInput}
           />
@@ -114,7 +114,7 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
               maxLength={4}
               onChangeText={(value) => handleDatePartChange('year', value)}
               placeholder="YYYY"
-              placeholderTextColor="#9b8f7b"
+              placeholderTextColor="#8a8a8a"
               style={[styles.textInput, styles.dateYearInput]}
               value={billDraft.billYearInput}
             />
@@ -123,7 +123,7 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
               maxLength={2}
               onChangeText={(value) => handleDatePartChange('month', value)}
               placeholder="MM"
-              placeholderTextColor="#9b8f7b"
+              placeholderTextColor="#8a8a8a"
               ref={billMonthInputRef}
               style={[styles.textInput, styles.dateShortInput]}
               value={billDraft.billMonthInput}
@@ -133,7 +133,7 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
               maxLength={2}
               onChangeText={(value) => handleDatePartChange('day', value)}
               placeholder="DD"
-              placeholderTextColor="#9b8f7b"
+              placeholderTextColor="#8a8a8a"
               ref={billDayInputRef}
               style={[styles.textInput, styles.dateShortInput]}
               value={billDraft.billDayInput}

@@ -137,7 +137,7 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
           multiline
           onChangeText={setAiExpenseInput}
           placeholder={copy.aiBillCreationPlaceholder}
-          placeholderTextColor="#9b8f7b"
+          placeholderTextColor="#8a8a8a"
           style={[styles.textInput, styles.multilineInput]}
           textAlignVertical="top"
           value={aiExpenseInput}

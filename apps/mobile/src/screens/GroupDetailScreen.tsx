@@ -124,7 +124,7 @@ export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps)
         <TextInput
           onChangeText={setGroupNameInput}
           placeholder={copy.groupNamePlaceholder}
-          placeholderTextColor="#9b8f7b"
+          placeholderTextColor="#8a8a8a"
           style={styles.textInput}
           value={groupNameInput}
         />
