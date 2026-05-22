@@ -1,1 +1,1 @@
-export const AVATAR_OPTIONS = ['🙂', '😎', '🦊', '🐼', '🐯', '🌞', '🍜', '🎧'];
+export const AVATAR_OPTIONS = ['🐶', '🐱', '🐰', '🐼', '🐯', '🦊', '🐸', '🐵'];
