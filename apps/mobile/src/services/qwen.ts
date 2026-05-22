@@ -9,14 +9,14 @@ const EXPO_PUBLIC_QWEN_MODEL = process.env.EXPO_PUBLIC_QWEN_MODEL;
 const DEFAULT_QWEN_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 const DEFAULT_QWEN_MODEL = 'qwen-plus';
 
-export type QwenRole = 'system' | 'user' | 'assistant' | 'tool';
+type QwenRole = 'system' | 'user' | 'assistant' | 'tool';
 
-export type QwenMessage = {
+type QwenMessage = {
   role: QwenRole;
   content: string;
 };
 
-export type QwenJsonSchemaResponseFormat = {
+type QwenJsonSchemaResponseFormat = {
   type: 'json_schema';
   json_schema: {
     name: string;
@@ -25,13 +25,13 @@ export type QwenJsonSchemaResponseFormat = {
   };
 };
 
-export type QwenTextResponseFormat = {
+type QwenTextResponseFormat = {
   type: 'text';
 };
 
-export type QwenResponseFormat = QwenJsonSchemaResponseFormat | QwenTextResponseFormat;
+type QwenResponseFormat = QwenJsonSchemaResponseFormat | QwenTextResponseFormat;
 
-export type QwenChatRequest = {
+type QwenChatRequest = {
   messages: QwenMessage[];
   model?: string;
   temperature?: number;
@@ -40,7 +40,7 @@ export type QwenChatRequest = {
   signal?: AbortSignal;
 };
 
-export type QwenChatChoice = {
+type QwenChatChoice = {
   index: number;
   finish_reason?: string;
   message: {
@@ -49,7 +49,7 @@ export type QwenChatChoice = {
   };
 };
 
-export type QwenChatResponse = {
+type QwenChatResponse = {
   id: string;
   model: string;
   created?: number;
@@ -289,9 +289,7 @@ async function parseQwenError(response: Response) {
   }
 }
 
-export async function createQwenChatCompletion(
-  request: QwenChatRequest
-): Promise<QwenChatResponse> {
+async function createQwenChatCompletion(request: QwenChatRequest): Promise<QwenChatResponse> {
   const config = getQwenConfig();
 
   // Local development only:
@@ -320,7 +318,7 @@ export async function createQwenChatCompletion(
   return (await response.json()) as QwenChatResponse;
 }
 
-export async function createQwenTextResponse(request: QwenChatRequest): Promise<string> {
+async function createQwenTextResponse(request: QwenChatRequest): Promise<string> {
   const response = await createQwenChatCompletion(request);
   return response.choices[0]?.message.content?.trim() || '';
 }

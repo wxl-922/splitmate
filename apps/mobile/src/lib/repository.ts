@@ -5,7 +5,6 @@ import { centsToInput } from './money';
 import { rebalanceAllocations, resetAllocationsEven } from './split';
 import { buildMemberBalances, minimizeTransfers } from './settlement';
 import type {
-  Allocation,
   Bill,
   BillDetails,
   BillDraft,
