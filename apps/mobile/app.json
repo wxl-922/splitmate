@@ -21,13 +21,19 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.wxl922.splitmatemobile"
     },
     "web": {
       "favicon": "./assets/splitmate_icon_1024x1024.png"
     },
     "plugins": [
       "expo-sqlite"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8d9a99fd-19a6-42c6-8941-73ad0c38e107"
+      }
+    }
   }
 }

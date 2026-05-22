@@ -132,7 +132,11 @@ export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps)
           <Text style={styles.primaryButtonLabel}>{copy.saveGroupName}</Text>
         </Pressable>
         <Pressable
-          onPress={() => confirmDeleteGroup(groupDetail.group.id, groupDetail.group.name, () => navigation.navigate('Groups'))}
+          onPress={() =>
+            confirmDeleteGroup(groupDetail.group.id, groupDetail.group.name, () =>
+              navigation.popTo('Groups')
+            )
+          }
           style={styles.dangerButton}
         >
           <Text style={styles.dangerButtonLabel}>{copy.deleteGroup}</Text>

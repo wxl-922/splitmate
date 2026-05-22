@@ -1,4 +1,6 @@
+import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
+import { useCallback } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { ScreenScaffold } from '../components/ScreenScaffold';
@@ -12,6 +14,12 @@ type GroupsScreenProps = StackScreenProps<RootStackParamList, 'Groups'>;
 
 export function GroupsScreen({ navigation }: GroupsScreenProps) {
   const { groups, newGroupName, setNewGroupName, createGroupFromInput, copy } = useSplitmate();
+
+  useFocusEffect(
+    useCallback(() => {
+      setNewGroupName('');
+    }, [setNewGroupName])
+  );
 
   function handleCreateGroup() {
     const group = createGroupFromInput();

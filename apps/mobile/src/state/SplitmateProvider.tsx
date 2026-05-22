@@ -496,6 +496,8 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
           onPress: () => {
             deleteGroupRecord(groupId);
             setBillDraft(null);
+            setGroupDetail(null);
+            setGroupNameInput('');
             refreshGroups();
             onDeleted?.();
           },
