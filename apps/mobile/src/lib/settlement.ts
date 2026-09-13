@@ -1,4 +1,10 @@
-import type { BillDetails, Member, MemberBalance, SettlementTransfer } from '../types';
+import type {
+  BillDetails,
+  Member,
+  MemberBalance,
+  SettlementTransfer,
+  TransferRecord,
+} from '../types';
 
 function sumIncludedAmount(
   items: Array<{ memberId: string; amountCents: number; included: boolean }>,
@@ -13,7 +19,11 @@ function sumIncludedAmount(
   }, 0);
 }
 
-export function buildMemberBalances(members: Member[], bills: BillDetails[]): MemberBalance[] {
+export function buildMemberBalances(
+  members: Member[],
+  bills: BillDetails[],
+  recordedTransfers: TransferRecord[] = []
+): MemberBalance[] {
   return members.map((member) => {
     const paidCents = bills.reduce(
       (total, bill) => total + sumIncludedAmount(bill.payments, member.id),
@@ -23,6 +33,16 @@ export function buildMemberBalances(members: Member[], bills: BillDetails[]): Me
       (total, bill) => total + sumIncludedAmount(bill.shares, member.id),
       0
     );
+    const sentCents = recordedTransfers.reduce(
+      (total, transfer) =>
+        transfer.fromMemberId === member.id ? total + transfer.amountCents : total,
+      0
+    );
+    const receivedCents = recordedTransfers.reduce(
+      (total, transfer) =>
+        transfer.toMemberId === member.id ? total + transfer.amountCents : total,
+      0
+    );
 
     return {
       memberId: member.id,
@@ -30,7 +50,7 @@ export function buildMemberBalances(members: Member[], bills: BillDetails[]): Me
       memberAvatar: member.avatar,
       paidCents,
       owedCents,
-      netCents: paidCents - owedCents,
+      netCents: paidCents - owedCents + sentCents - receivedCents,
     };
   });
 }

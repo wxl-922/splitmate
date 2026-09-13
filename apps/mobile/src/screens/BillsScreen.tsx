@@ -90,6 +90,7 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
   return (
     <ScreenScaffold>
       <SectionCard
+        hideBottomDivider={filteredBills.length > 0}
         title={copy.billsSectionTitle}
         action={
           <Pressable onPress={handleOpenCreateChoice} style={styles.ghostButton}>

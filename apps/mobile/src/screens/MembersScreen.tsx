@@ -24,7 +24,7 @@ export function MembersScreen({ route }: MembersScreenProps) {
     resetMemberForm,
     handleAddMember,
     handleStartEditMember,
-    isMemberInAnyBill,
+    isMemberReferenced,
     confirmRemoveMember,
     copy,
   } = useSplitmate();
@@ -46,7 +46,10 @@ export function MembersScreen({ route }: MembersScreenProps) {
 
   return (
     <ScreenScaffold>
-      <SectionCard title={copy.membersSectionTitle}>
+      <SectionCard
+        hideBottomDivider={groupDetail.members.length > 0}
+        title={copy.membersSectionTitle}
+      >
         <View style={styles.memberInputRow}>
           <TextInput
             onChangeText={setMemberName}
@@ -101,11 +104,11 @@ export function MembersScreen({ route }: MembersScreenProps) {
                   </Text>
                 </Pressable>
                 <Pressable
-                  disabled={isMemberInAnyBill(member.id)}
+                  disabled={isMemberReferenced(member.id)}
                   onPress={() => confirmRemoveMember(member.id, member.name, groupId)}
                   style={[
                     styles.memberChipRemove,
-                    isMemberInAnyBill(member.id) ? styles.memberChipRemoveDisabled : null,
+                    isMemberReferenced(member.id) ? styles.memberChipRemoveDisabled : null,
                   ]}
                 >
                   <Text style={styles.memberChipRemoveLabel}>-</Text>

@@ -14,6 +14,11 @@ import type {
   GroupDetail,
   GroupSummary,
   Member,
+  SavedGroup,
+  SavedGroupDetail,
+  SavedGroupMember,
+  SavedGroupSummary,
+  TransferRecord,
 } from '../types';
 
 type GroupRow = {
@@ -58,6 +63,24 @@ type AllocationRow = {
   member_avatar: string;
 };
 
+type SavedGroupRow = {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+  member_count: number | null;
+};
+
+type SavedGroupMemberRow = {
+  id: string;
+  saved_group_id: string;
+  name: string;
+  avatar: string;
+  sort_order: number;
+  created_at: number;
+  updated_at: number;
+};
+
 type RawAllocationRow = {
   id: string;
   bill_id: string;
@@ -66,6 +89,20 @@ type RawAllocationRow = {
   included: number;
   is_manual: number;
   sort_order: number;
+};
+
+type TransferRow = {
+  id: string;
+  group_id: string;
+  from_member_id: string;
+  from_member_name: string;
+  from_member_avatar: string;
+  to_member_id: string;
+  to_member_name: string;
+  to_member_avatar: string;
+  amount_cents: number;
+  transferred_at: number;
+  created_at: number;
 };
 
 function toBoolean(value: number) {
@@ -125,6 +162,50 @@ function mapAllocation(row: AllocationRow): BillParticipant {
     sortOrder: row.sort_order,
     memberName: row.member_name,
     memberAvatar: row.member_avatar,
+  };
+}
+
+function mapTransfer(row: TransferRow): TransferRecord {
+  return {
+    id: row.id,
+    groupId: row.group_id,
+    fromMemberId: row.from_member_id,
+    fromMemberName: row.from_member_name,
+    fromMemberAvatar: row.from_member_avatar,
+    toMemberId: row.to_member_id,
+    toMemberName: row.to_member_name,
+    toMemberAvatar: row.to_member_avatar,
+    amountCents: row.amount_cents,
+    transferredAt: row.transferred_at,
+    createdAt: row.created_at,
+  };
+}
+
+function mapSavedGroup(row: SavedGroupRow): SavedGroup {
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapSavedGroupSummary(row: SavedGroupRow): SavedGroupSummary {
+  return {
+    ...mapSavedGroup(row),
+    memberCount: row.member_count ?? 0,
+  };
+}
+
+function mapSavedGroupMember(row: SavedGroupMemberRow): SavedGroupMember {
+  return {
+    id: row.id,
+    savedGroupId: row.saved_group_id,
+    name: row.name,
+    avatar: row.avatar,
+    sortOrder: row.sort_order,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -227,6 +308,228 @@ export function createGroup(name: string) {
   );
 
   return group;
+}
+
+export function listSavedGroups() {
+  return getDatabase()
+    .getAllSync<SavedGroupRow>(`
+      SELECT
+        saved_groups.id,
+        saved_groups.name,
+        saved_groups.created_at,
+        saved_groups.updated_at,
+        COUNT(saved_group_members.id) AS member_count
+      FROM saved_groups
+      LEFT JOIN saved_group_members
+        ON saved_group_members.saved_group_id = saved_groups.id
+      GROUP BY saved_groups.id
+      ORDER BY saved_groups.updated_at DESC
+    `)
+    .map(mapSavedGroupSummary);
+}
+
+export function createSavedGroup(name: string) {
+  const database = getDatabase();
+  const now = Date.now();
+  const group: SavedGroup = {
+    id: createId('saved_group'),
+    name: name.trim(),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  database.runSync(
+    `INSERT INTO saved_groups (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
+    [group.id, group.name, group.createdAt, group.updatedAt]
+  );
+
+  return group;
+}
+
+export function savedGroupNameExists(name: string, excludeSavedGroupId?: string) {
+  const normalizedName = name.trim().toLocaleLowerCase();
+
+  if (!normalizedName) {
+    return false;
+  }
+
+  const row = excludeSavedGroupId
+    ? getDatabase().getFirstSync<{ id: string }>(
+        `SELECT id FROM saved_groups WHERE lower(trim(name)) = ? AND id != ? LIMIT 1`,
+        [normalizedName, excludeSavedGroupId]
+      )
+    : getDatabase().getFirstSync<{ id: string }>(
+        `SELECT id FROM saved_groups WHERE lower(trim(name)) = ? LIMIT 1`,
+        [normalizedName]
+      );
+
+  return Boolean(row);
+}
+
+export function getSavedGroupDetail(savedGroupId: string) {
+  const database = getDatabase();
+  const groupRow = database.getFirstSync<SavedGroupRow>(
+    `
+      SELECT id, name, created_at, updated_at, 0 AS member_count
+      FROM saved_groups
+      WHERE id = ?
+    `,
+    [savedGroupId]
+  );
+
+  if (!groupRow) {
+    return null;
+  }
+
+  const members = database
+    .getAllSync<SavedGroupMemberRow>(
+      `
+        SELECT id, saved_group_id, name, avatar, sort_order, created_at, updated_at
+        FROM saved_group_members
+        WHERE saved_group_id = ?
+        ORDER BY sort_order ASC, created_at ASC
+      `,
+      [savedGroupId]
+    )
+    .map(mapSavedGroupMember);
+
+  return { group: mapSavedGroup(groupRow), members } satisfies SavedGroupDetail;
+}
+
+export function updateSavedGroup(savedGroupId: string, name: string) {
+  getDatabase().runSync(
+    `UPDATE saved_groups SET name = ?, updated_at = ? WHERE id = ?`,
+    [name.trim(), Date.now(), savedGroupId]
+  );
+}
+
+export function deleteSavedGroup(savedGroupId: string) {
+  getDatabase().runSync(`DELETE FROM saved_groups WHERE id = ?`, [savedGroupId]);
+}
+
+export function savedGroupMemberNameExists(
+  savedGroupId: string,
+  name: string,
+  excludeMemberId?: string
+) {
+  const normalizedName = name.trim().toLocaleLowerCase();
+
+  if (!normalizedName) {
+    return false;
+  }
+
+  const row = excludeMemberId
+    ? getDatabase().getFirstSync<{ id: string }>(
+        `
+          SELECT id
+          FROM saved_group_members
+          WHERE saved_group_id = ? AND lower(trim(name)) = ? AND id != ?
+          LIMIT 1
+        `,
+        [savedGroupId, normalizedName, excludeMemberId]
+      )
+    : getDatabase().getFirstSync<{ id: string }>(
+        `
+          SELECT id
+          FROM saved_group_members
+          WHERE saved_group_id = ? AND lower(trim(name)) = ?
+          LIMIT 1
+        `,
+        [savedGroupId, normalizedName]
+      );
+
+  return Boolean(row);
+}
+
+export function createSavedGroupMember(savedGroupId: string, name: string, avatar: string) {
+  const database = getDatabase();
+  const now = Date.now();
+  const sortOrder =
+    database.getFirstSync<{ next_sort_order: number }>(
+      `
+        SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_sort_order
+        FROM saved_group_members
+        WHERE saved_group_id = ?
+      `,
+      [savedGroupId]
+    )?.next_sort_order ?? 0;
+
+  database.withTransactionSync(() => {
+    database.runSync(
+      `
+        INSERT INTO saved_group_members
+          (id, saved_group_id, name, avatar, sort_order, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `,
+      [createId('saved_member'), savedGroupId, name.trim(), avatar.trim() || '🙂', sortOrder, now, now]
+    );
+    database.runSync(`UPDATE saved_groups SET updated_at = ? WHERE id = ?`, [now, savedGroupId]);
+  });
+}
+
+export function updateSavedGroupMember(
+  memberId: string,
+  savedGroupId: string,
+  name: string,
+  avatar: string
+) {
+  const database = getDatabase();
+  const now = Date.now();
+
+  database.withTransactionSync(() => {
+    database.runSync(
+      `
+        UPDATE saved_group_members
+        SET name = ?, avatar = ?, updated_at = ?
+        WHERE id = ? AND saved_group_id = ?
+      `,
+      [name.trim(), avatar.trim() || '🙂', now, memberId, savedGroupId]
+    );
+    database.runSync(`UPDATE saved_groups SET updated_at = ? WHERE id = ?`, [now, savedGroupId]);
+  });
+}
+
+export function removeSavedGroupMember(memberId: string, savedGroupId: string) {
+  const database = getDatabase();
+
+  database.withTransactionSync(() => {
+    database.runSync(
+      `DELETE FROM saved_group_members WHERE id = ? AND saved_group_id = ?`,
+      [memberId, savedGroupId]
+    );
+    database.runSync(`UPDATE saved_groups SET updated_at = ? WHERE id = ?`, [Date.now(), savedGroupId]);
+  });
+}
+
+export function copySavedGroupMembersToGroup(groupId: string, savedGroupId: string) {
+  const database = getDatabase();
+  const now = Date.now();
+  const savedMembers = database.getAllSync<SavedGroupMemberRow>(
+    `
+      SELECT id, saved_group_id, name, avatar, sort_order, created_at, updated_at
+      FROM saved_group_members
+      WHERE saved_group_id = ?
+      ORDER BY sort_order ASC, created_at ASC
+    `,
+    [savedGroupId]
+  );
+
+  database.withTransactionSync(() => {
+    for (const member of savedMembers) {
+      database.runSync(
+        `
+          INSERT INTO members
+            (id, group_id, name, avatar, sort_order, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `,
+        [createId('member'), groupId, member.name, member.avatar, member.sort_order, now, now]
+      );
+    }
+
+    database.runSync(`UPDATE groups SET updated_at = ? WHERE id = ?`, [now, groupId]);
+  });
+
+  return savedMembers.length;
 }
 
 export function updateGroup(groupId: string, name: string) {
@@ -412,6 +715,30 @@ export function getGroupDetail(groupId: string) {
       [groupId]
     )
     .map(mapBill);
+  const recordedTransfers = database
+    .getAllSync<TransferRow>(
+      `
+        SELECT
+          transfers.id,
+          transfers.group_id,
+          transfers.from_member_id,
+          senders.name AS from_member_name,
+          senders.avatar AS from_member_avatar,
+          transfers.to_member_id,
+          receivers.name AS to_member_name,
+          receivers.avatar AS to_member_avatar,
+          transfers.amount_cents,
+          transfers.transferred_at,
+          transfers.created_at
+        FROM transfers
+        INNER JOIN members AS senders ON senders.id = transfers.from_member_id
+        INNER JOIN members AS receivers ON receivers.id = transfers.to_member_id
+        WHERE transfers.group_id = ?
+        ORDER BY transfers.transferred_at DESC, transfers.created_at DESC
+      `,
+      [groupId]
+    )
+    .map(mapTransfer);
   const paymentRows = database
     .getAllSync<AllocationRow>(
       `
@@ -477,16 +804,68 @@ export function getGroupDetail(groupId: string) {
     payments: paymentsByBillId.get(bill.id) ?? [],
     shares: sharesByBillId.get(bill.id) ?? [],
   }));
-  const balances = buildMemberBalances(members, bills);
+  const balances = buildMemberBalances(members, bills, recordedTransfers);
   const transfers = minimizeTransfers(balances);
 
   return {
     group: mapGroup(groupRow),
     members,
     bills,
+    recordedTransfers,
     balances,
     transfers,
   } satisfies GroupDetail;
+}
+
+export function createTransfer(
+  groupId: string,
+  fromMemberId: string,
+  toMemberId: string,
+  amountCents: number
+) {
+  if (fromMemberId === toMemberId || amountCents <= 0) {
+    return false;
+  }
+
+  const database = getDatabase();
+  const matchingMembers = database.getFirstSync<{ member_count: number }>(
+    `
+      SELECT COUNT(*) AS member_count
+      FROM members
+      WHERE group_id = ? AND id IN (?, ?)
+    `,
+    [groupId, fromMemberId, toMemberId]
+  );
+
+  if (matchingMembers?.member_count !== 2) {
+    return false;
+  }
+
+  const now = Date.now();
+
+  database.withTransactionSync(() => {
+    database.runSync(
+      `
+        INSERT INTO transfers
+          (id, group_id, from_member_id, to_member_id, amount_cents, transferred_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `,
+      [createId('transfer'), groupId, fromMemberId, toMemberId, amountCents, now, now]
+    );
+    database.runSync(`UPDATE groups SET updated_at = ? WHERE id = ?`, [now, groupId]);
+  });
+
+  return true;
+}
+
+export function deleteTransfer(transferId: string, groupId: string) {
+  const database = getDatabase();
+  const now = Date.now();
+
+  database.withTransactionSync(() => {
+    database.runSync(`DELETE FROM transfers WHERE id = ? AND group_id = ?`, [transferId, groupId]);
+    database.runSync(`UPDATE groups SET updated_at = ? WHERE id = ?`, [now, groupId]);
+  });
 }
 
 export function buildBillDraft(groupId: string, billId?: string) {
@@ -714,6 +1093,20 @@ export function removeMember(memberId: string, groupId: string) {
   );
 
   if (activeBillReference) {
+    return false;
+  }
+
+  const transferReference = database.getFirstSync<{ id: string }>(
+    `
+      SELECT id
+      FROM transfers
+      WHERE group_id = ? AND (from_member_id = ? OR to_member_id = ?)
+      LIMIT 1
+    `,
+    [groupId, memberId, memberId]
+  );
+
+  if (transferReference) {
     return false;
   }
 

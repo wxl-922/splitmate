@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BillDetails, BillParticipant, Member, MemberBalance, SettlementTransfer } from '../types';
+import type {
+  BillDetails,
+  BillParticipant,
+  Member,
+  MemberBalance,
+  SettlementTransfer,
+  TransferRecord,
+} from '../types';
 import { buildMemberBalances, minimizeTransfers } from '../lib/settlement';
 import { splitEvenly } from '../lib/split';
 
@@ -67,6 +74,29 @@ function evenShares(totalCents: number, memberIds: string[]) {
   );
 
   return memberIds.map((memberId) => [memberId, allocations.get(memberId) ?? 0] as [string, number]);
+}
+
+function recordedTransfer(
+  fromMemberId: string,
+  toMemberId: string,
+  amountCents: number
+): TransferRecord {
+  const fromMember = members.find((entry) => entry.id === fromMemberId)!;
+  const toMember = members.find((entry) => entry.id === toMemberId)!;
+
+  return {
+    id: `${fromMemberId}-${toMemberId}-${amountCents}`,
+    groupId: 'group',
+    fromMemberId,
+    fromMemberName: fromMember.name,
+    fromMemberAvatar: fromMember.avatar,
+    toMemberId,
+    toMemberName: toMember.name,
+    toMemberAvatar: toMember.avatar,
+    amountCents,
+    transferredAt: 0,
+    createdAt: 0,
+  };
 }
 
 function sumAmounts(items: Array<{ amountCents: number; included: boolean }>) {
@@ -139,6 +169,31 @@ function settle(bills: BillDetails[]) {
 }
 
 describe('settlement calculations', () => {
+  it('subtracts recorded transfers before generating the remaining settlement', () => {
+    const bills = [bill('dinner', 10000, [['a', 10000]], evenShares(10000, ['a', 'b']))];
+    const balances = buildMemberBalances(members, bills, [
+      recordedTransfer('b', 'a', 2000),
+    ]);
+
+    expect(balances.map((balance) => [balance.memberId, balance.netCents])).toEqual([
+      ['a', 3000],
+      ['b', -3000],
+      ['c', 0],
+      ['d', 0],
+    ]);
+    expect(minimizeTransfers(balances)).toEqual([
+      expect.objectContaining({ fromMemberId: 'b', toMemberId: 'a', amountCents: 3000 }),
+    ]);
+  });
+
+  it('shows no remaining settlement after a full transfer is recorded', () => {
+    const bills = [bill('dinner', 10000, [['a', 10000]], evenShares(10000, ['a', 'b']))];
+    const balances = buildMemberBalances(members, bills, [recordedTransfer('b', 'a', 5000)]);
+
+    expect(balances.map((balance) => balance.netCents)).toEqual([0, 0, 0, 0]);
+    expect(minimizeTransfers(balances)).toEqual([]);
+  });
+
   it('keeps a zero-dollar bill balanced with no settlement transfers', () => {
     const { balances, transfers } = settle([bill('zero', 0, [['a', 0]], evenShares(0, ['a', 'b']))]);
 

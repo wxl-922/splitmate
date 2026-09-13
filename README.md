@@ -20,7 +20,7 @@ That means v1 is a local-only mobile app. FastAPI and PostgreSQL stay in the rep
 
 ## MVP features
 
-- Create a group with friends
+- Create a bill group with friends
 - Add members with name and avatar
 - Create bills with a name, total amount, and one or more payers
 - Create bill drafts from a natural-language description when AI is configured
@@ -47,6 +47,8 @@ For every bill, the sum of all member shares must always equal the bill total ex
 The first implementation pass is now in place for the mobile app:
 
 - create groups locally on-device
+- navigate between bill groups, reusable groups, and settings with a bottom tab bar
+- create a bill group with manually added members or copy members from a reusable group
 - add members with name and avatar
 - create and edit multiple bills per group
 - create bill drafts from natural-language descriptions with Qwen when `EXPO_PUBLIC_QWEN_API_KEY` is set
@@ -54,6 +56,7 @@ The first implementation pass is now in place for the mobile app:
 - evenly split payments and shares by default
 - rebalance remaining amounts after manual edits
 - compute minimized settlement transfers across the whole group
+- remember the selected language across app restarts
 
 ## Run the mobile app
 

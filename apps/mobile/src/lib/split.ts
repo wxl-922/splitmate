@@ -58,7 +58,8 @@ function reduceOverflow(
 export function rebalanceAllocations(
   entries: EditableAllocation[],
   totalCents: number,
-  preferredMemberId?: string
+  preferredMemberId?: string,
+  options: { allowManualImbalance?: boolean } = {}
 ) {
   const nextEntries = entries.map((entry) => ({
     ...entry,
@@ -95,6 +96,10 @@ export function rebalanceAllocations(
       entry.amountCents = evenAllocations.get(entry.memberId) ?? 0;
     }
 
+    return nextEntries;
+  }
+
+  if (options.allowManualImbalance) {
     return nextEntries;
   }
 

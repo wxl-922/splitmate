@@ -6,18 +6,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AVATAR_OPTIONS } from '../constants';
 import { getCopy } from '../i18n';
 import type { AppCopy, AppLanguage } from '../i18n';
-import { initializeDatabase } from '../lib/database';
+import { getAppSetting, initializeDatabase, setAppSetting } from '../lib/database';
 import { parseDateParts } from '../lib/date';
 import { centsToInput, parseAmountInput, sanitizeAmountInput } from '../lib/money';
 import {
   buildBillDraft,
+  copySavedGroupMembersToGroup,
   createGroup,
   createMember,
+  createTransfer,
   deleteBill,
   deleteGroup as deleteGroupRecord,
+  deleteTransfer,
   getGroupDetail,
   groupNameExists,
   listGroups,
+  listSavedGroups,
   memberNameExists,
   removeMember,
   saveBill,
@@ -25,7 +29,13 @@ import {
   updateMember as updateMemberRecord,
 } from '../lib/repository';
 import { rebalanceAllocations, resetAllocationsEven } from '../lib/split';
-import type { BillDraft, EditableAllocation, GroupDetail, GroupSummary } from '../types';
+import type {
+  BillDraft,
+  EditableAllocation,
+  GroupDetail,
+  GroupSummary,
+  SavedGroupSummary,
+} from '../types';
 import { sumIncluded } from '../utils/display';
 import { sharedStyles as styles } from '../styles/sharedStyles';
 
@@ -36,6 +46,7 @@ type SplitmateContextValue = {
   language: AppLanguage;
   copy: AppCopy;
   groups: GroupSummary[];
+  savedGroups: SavedGroupSummary[];
   groupDetail: GroupDetail | null;
   billDraft: BillDraft | null;
   billSearchQuery: string;
@@ -53,10 +64,11 @@ type SplitmateContextValue = {
   setBillDraft: Dispatch<SetStateAction<BillDraft | null>>;
   toggleLanguage: () => void;
   refreshGroups: () => void;
+  refreshSavedGroups: () => void;
   refreshGroup: (groupId: string) => void;
   loadGroup: (groupId: string) => void;
   resetMemberForm: () => void;
-  createGroupFromInput: () => GroupSummary | null;
+  createGroupFromInput: (savedGroupId?: string) => GroupSummary | null;
   handleAddMember: (groupId: string) => void;
   handleStartEditMember: (memberId: string, name: string, avatar: string) => void;
   handleUpdateGroupName: (groupId: string) => void;
@@ -72,7 +84,14 @@ type SplitmateContextValue = {
   saveCurrentBill: () => string | null;
   confirmDeleteBill: (billId: string, groupId: string, onDeleted?: () => void) => void;
   confirmDeleteGroup: (groupId: string, groupName: string, onDeleted?: () => void) => void;
-  isMemberInAnyBill: (memberId: string) => boolean;
+  recordTransfer: (
+    groupId: string,
+    fromMemberId: string,
+    toMemberId: string,
+    amountCents: number
+  ) => boolean;
+  confirmDeleteTransfer: (transferId: string, groupId: string) => void;
+  isMemberReferenced: (memberId: string) => boolean;
   confirmRemoveMember: (memberId: string, memberName: string, groupId: string) => void;
 };
 
@@ -127,6 +146,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
   const [isReady, setIsReady] = useState(false);
   const [language, setLanguage] = useState<AppLanguage>('zh');
   const [groups, setGroups] = useState<GroupSummary[]>([]);
+  const [savedGroups, setSavedGroups] = useState<SavedGroupSummary[]>([]);
   const [groupDetail, setGroupDetail] = useState<GroupDetail | null>(null);
   const [billDraft, setBillDraft] = useState<BillDraft | null>(null);
   const [billSearchQuery, setBillSearchQuery] = useState('');
@@ -145,6 +165,10 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     setGroups(listGroups());
   }
 
+  function refreshSavedGroups() {
+    setSavedGroups(listSavedGroups());
+  }
+
   function refreshGroup(groupId: string) {
     setGroupDetail(getGroupDetail(groupId));
     refreshGroups();
@@ -161,16 +185,25 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
   }
 
   function toggleLanguage() {
-    setLanguage((current) => (current === 'en' ? 'zh' : 'en'));
+    const nextLanguage = language === 'en' ? 'zh' : 'en';
+    setAppSetting('language', nextLanguage);
+    setLanguage(nextLanguage);
   }
 
   useEffect(() => {
     initializeDatabase();
+    const savedLanguage = getAppSetting('language');
+
+    if (savedLanguage === 'en' || savedLanguage === 'zh') {
+      setLanguage(savedLanguage);
+    }
+
     refreshGroups();
+    refreshSavedGroups();
     setIsReady(true);
   }, []);
 
-  function createGroupFromInput() {
+  function createGroupFromInput(savedGroupId?: string) {
     const trimmedName = newGroupName.trim();
 
     if (!trimmedName) {
@@ -184,9 +217,12 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     }
 
     const group = createGroup(trimmedName);
+    const memberCount = savedGroupId
+      ? copySavedGroupMembersToGroup(group.id, savedGroupId)
+      : 0;
     setNewGroupName('');
     refreshGroups();
-    return { ...group, memberCount: 0, billCount: 0, totalCents: 0 };
+    return { ...group, memberCount, billCount: 0, totalCents: 0 };
   }
 
   function handleAddMember(groupId: string) {
@@ -246,15 +282,15 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
   }
 
   function openBillDraft(groupId: string, billId?: string) {
-    if (!groupDetail || groupDetail.members.length === 0) {
-      Alert.alert(copy.alertAddMembersFirstTitle, copy.alertAddMembersFirstBody);
-      return false;
-    }
-
     const nextDraft = buildBillDraft(groupId, billId);
 
     if (!nextDraft) {
       Alert.alert(copy.alertBillNotFoundTitle, copy.alertBillNotFoundBody);
+      return false;
+    }
+
+    if (nextDraft.payments.length === 0) {
+      Alert.alert(copy.alertAddMembersFirstTitle, copy.alertAddMembersFirstBody);
       return false;
     }
 
@@ -397,7 +433,8 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
           : entry
       ),
       billDraft.totalCents,
-      memberId
+      memberId,
+      { allowManualImbalance: true }
     );
 
     setActiveAllocationInput(nextActiveInput);
@@ -506,20 +543,55 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function isMemberInAnyBill(memberId: string) {
+  function recordTransfer(
+    groupId: string,
+    fromMemberId: string,
+    toMemberId: string,
+    amountCents: number
+  ) {
+    const wasCreated = createTransfer(groupId, fromMemberId, toMemberId, amountCents);
+
+    if (wasCreated) {
+      refreshGroup(groupId);
+    }
+
+    return wasCreated;
+  }
+
+  function confirmDeleteTransfer(transferId: string, groupId: string) {
+    Alert.alert(copy.alertDeleteTransferTitle, copy.alertDeleteTransferBody, [
+      { text: copy.actionCancel, style: 'cancel' },
+      {
+        text: copy.actionDelete,
+        style: 'destructive',
+        onPress: () => {
+          deleteTransfer(transferId, groupId);
+          refreshGroup(groupId);
+        },
+      },
+    ]);
+  }
+
+  function isMemberReferenced(memberId: string) {
     if (!groupDetail) {
       return false;
     }
 
-    return groupDetail.bills.some(
-      (bill) =>
-        bill.payments.some((entry) => entry.memberId === memberId && entry.included) ||
-        bill.shares.some((entry) => entry.memberId === memberId && entry.included)
+    return (
+      groupDetail.bills.some(
+        (bill) =>
+          bill.payments.some((entry) => entry.memberId === memberId && entry.included) ||
+          bill.shares.some((entry) => entry.memberId === memberId && entry.included)
+      ) ||
+      groupDetail.recordedTransfers.some(
+        (transfer) =>
+          transfer.fromMemberId === memberId || transfer.toMemberId === memberId
+      )
     );
   }
 
   function confirmRemoveMember(memberId: string, memberName: string, groupId: string) {
-    if (isMemberInAnyBill(memberId)) {
+    if (isMemberReferenced(memberId)) {
       Alert.alert(copy.alertMemberCannotBeRemovedTitle, copy.alertMemberCannotBeRemovedBody(memberName));
       return;
     }
@@ -557,6 +629,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
         language,
         copy,
         groups,
+        savedGroups,
         groupDetail,
         billDraft,
         billSearchQuery,
@@ -574,6 +647,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
         setBillDraft,
         toggleLanguage,
         refreshGroups,
+        refreshSavedGroups,
         refreshGroup,
         loadGroup,
         resetMemberForm,
@@ -593,7 +667,9 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
         saveCurrentBill,
         confirmDeleteBill,
         confirmDeleteGroup,
-        isMemberInAnyBill,
+        recordTransfer,
+        confirmDeleteTransfer,
+        isMemberReferenced,
         confirmRemoveMember,
       }}
     >

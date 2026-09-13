@@ -92,6 +92,35 @@ describe('rebalanceAllocations', () => {
     expect(allocations.find((entry) => entry.memberId === 'c')?.amountCents).toBe(0);
   });
 
+  it('allows an all-manual draft to be temporarily unbalanced while editing multiple amounts', () => {
+    const startingEntries = [
+      editable('a', 0, 1000, true),
+      editable('b', 1, 800, true),
+      editable('c', 2, 200, true),
+    ];
+    const afterEditingB = rebalanceAllocations(
+      startingEntries.map((entry) =>
+        entry.memberId === 'b' ? { ...entry, amountCents: 700 } : entry
+      ),
+      2000,
+      'b',
+      { allowManualImbalance: true }
+    );
+    const afterEditingC = rebalanceAllocations(
+      afterEditingB.map((entry) =>
+        entry.memberId === 'c' ? { ...entry, amountCents: 300 } : entry
+      ),
+      2000,
+      'c',
+      { allowManualImbalance: true }
+    );
+
+    expect(afterEditingB.map((entry) => entry.amountCents)).toEqual([1000, 700, 200]);
+    expect(sum(afterEditingB.map((entry) => entry.amountCents))).toBe(1900);
+    expect(afterEditingC.map((entry) => entry.amountCents)).toEqual([1000, 700, 300]);
+    expect(sum(afterEditingC.map((entry) => entry.amountCents))).toBe(2000);
+  });
+
   it('resets all included participants to deterministic equal shares', () => {
     const allocations = resetAllocationsEven(
       [editable('a', 0, 9000, true), editable('b', 1, 1000, true), editable('c', 2, 0, false)],

@@ -31,7 +31,7 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
     confirmDeleteBill,
     copy,
   } = useSplitmate();
-  const { groupId, returnTo } = route.params;
+  const { groupId, memberId, memberName, returnTo } = route.params;
 
   useEffect(() => {
     return navigation.addListener('beforeRemove', () => {
@@ -55,6 +55,15 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
     const savedGroupId = saveCurrentBill();
 
     if (savedGroupId) {
+      if (returnTo === 'member' && memberId && memberName) {
+        navigation.popTo('MemberDetail', {
+          groupId: savedGroupId,
+          memberId,
+          memberName,
+        });
+        return;
+      }
+
       if (returnTo === 'bills') {
         navigation.popTo('Bills', { groupId: savedGroupId });
         return;
@@ -67,6 +76,11 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
   function goAfterDelete() {
     if (navigation.canGoBack()) {
       navigation.goBack();
+      return;
+    }
+
+    if (returnTo === 'member' && memberId && memberName) {
+      navigation.navigate('MemberDetail', { groupId, memberId, memberName });
       return;
     }
 
@@ -178,18 +192,15 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
         <Pressable onPress={goAfterSave} style={styles.primaryButton}>
           <Text style={styles.primaryButtonLabel}>{billDraft.billId ? copy.saveBill : copy.createBill}</Text>
         </Pressable>
-      </SectionCard>
-
-      {billDraft.billId ? (
-        <SectionCard title={copy.billSettings}>
+        {billDraft.billId ? (
           <Pressable
             onPress={() => confirmDeleteBill(billDraft.billId!, groupId, goAfterDelete)}
             style={styles.dangerButton}
           >
             <Text style={styles.dangerButtonLabel}>{copy.deleteBill}</Text>
           </Pressable>
-        </SectionCard>
-      ) : null}
+        ) : null}
+      </SectionCard>
     </ScreenScaffold>
   );
 }

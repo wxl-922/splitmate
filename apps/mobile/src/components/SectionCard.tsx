@@ -7,14 +7,21 @@ type SectionCardProps = {
   title: string;
   subtitle?: string;
   action?: ReactNode;
+  hideBottomDivider?: boolean;
   children: ReactNode;
 };
 
-export function SectionCard({ title, subtitle, action, children }: SectionCardProps) {
+export function SectionCard({
+  title,
+  subtitle,
+  action,
+  hideBottomDivider = false,
+  children,
+}: SectionCardProps) {
   void subtitle;
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, hideBottomDivider ? styles.cardWithoutBottomDivider : null]}>
       <View style={styles.cardHeader}>
         <View style={styles.cardHeaderCopy}>
           <Text style={styles.cardTitle}>{title}</Text>

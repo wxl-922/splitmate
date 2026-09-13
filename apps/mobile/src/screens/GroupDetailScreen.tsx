@@ -1,7 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
-import { useCallback, useEffect } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useLayoutEffect } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 import { ScreenScaffold } from '../components/ScreenScaffold';
 import { SectionCard } from '../components/SectionCard';
@@ -13,15 +14,7 @@ import { styles } from './GroupDetailScreen.styles';
 type GroupDetailScreenProps = StackScreenProps<RootStackParamList, 'GroupDetail'>;
 
 export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps) {
-  const {
-    groupDetail,
-    groupNameInput,
-    setGroupNameInput,
-    loadGroup,
-    handleUpdateGroupName,
-    confirmDeleteGroup,
-    copy,
-  } = useSplitmate();
+  const { groupDetail, loadGroup, copy } = useSplitmate();
   const { groupId } = route.params;
 
   useFocusEffect(
@@ -30,9 +23,20 @@ export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps)
     }, [groupId])
   );
 
-  useEffect(() => {
-    setGroupNameInput(groupDetail?.group.id === groupId ? groupDetail.group.name : '');
-  }, [groupDetail?.group.id, groupDetail?.group.name, groupId]);
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          accessibilityLabel={copy.groupSettings}
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('BillGroupSettings', { groupId })}
+          style={styles.headerMoreButton}
+        >
+          <Ionicons color="#111111" name="ellipsis-horizontal" size={24} />
+        </Pressable>
+      ),
+    });
+  }, [copy.groupSettings, groupId, navigation]);
 
   if (!groupDetail || groupDetail.group.id !== groupId) {
     return <ScreenScaffold />;
@@ -50,14 +54,12 @@ export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps)
         </Pressable>
         <Pressable
           onPress={() => navigation.navigate('Bills', { groupId: groupDetail.group.id })}
-          style={styles.statTile}
+          style={[styles.statTile, styles.statTileBordered]}
         >
           <Text style={styles.statValue}>{groupDetail.bills.length}</Text>
           <Text style={styles.statLabel}>{copy.bills}</Text>
         </Pressable>
-      </View>
-      <View style={styles.statsRow}>
-        <View style={[styles.statTile, styles.statTileFullWidth]}>
+        <View style={[styles.statTile, styles.statTileBordered]}>
           <Text style={styles.statValue}>
             {formatCents(groupDetail.bills.reduce((sum, bill) => sum + bill.totalCents, 0))}
           </Text>
@@ -66,13 +68,25 @@ export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps)
       </View>
 
       <SectionCard
+        hideBottomDivider={groupDetail.balances.length > 0 || groupDetail.transfers.length > 0}
         title={copy.settleUp}
         action={
-          groupDetail.transfers.length === 0 ? null : (
-            <View style={styles.badge}>
-              <Text style={styles.badgeLabel}>{copy.transferCount(groupDetail.transfers.length)}</Text>
-            </View>
-          )
+          <View style={styles.cardActions}>
+            {groupDetail.transfers.length > 0 ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeLabel}>
+                  {copy.transferCount(groupDetail.transfers.length)}
+                </Text>
+              </View>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('Transfers', { groupId })}
+              style={styles.ghostButton}
+            >
+              <Text style={styles.ghostButtonLabel}>{copy.transferHistory}</Text>
+            </Pressable>
+          </View>
         }
       >
         {groupDetail.transfers.length === 0 ? (
@@ -83,7 +97,19 @@ export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps)
         ) : (
           <View style={styles.transferList}>
             {groupDetail.transfers.map((transfer) => (
-              <View key={`${transfer.fromMemberId}-${transfer.toMemberId}`} style={styles.transferRow}>
+              <Pressable
+                accessibilityRole="button"
+                key={`${transfer.fromMemberId}-${transfer.toMemberId}`}
+                onPress={() =>
+                  navigation.navigate('Transfers', {
+                    groupId,
+                    fromMemberId: transfer.fromMemberId,
+                    toMemberId: transfer.toMemberId,
+                    amountCents: transfer.amountCents,
+                  })
+                }
+                style={styles.transferRow}
+              >
                 <View style={styles.transferCopy}>
                   <Text ellipsizeMode="tail" numberOfLines={1} style={styles.transferText}>
                     {copy.senderLabel}: {transfer.fromMemberAvatar}{' '}
@@ -94,14 +120,28 @@ export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps)
                     {transfer.toMemberName}
                   </Text>
                 </View>
-                <Text style={styles.transferAmount}>{formatCents(transfer.amountCents)}</Text>
-              </View>
+                <View style={styles.transferSuggestionActions}>
+                  <Text style={styles.transferAmount}>{formatCents(transfer.amountCents)}</Text>
+                  <Text style={styles.rowChevron}>›</Text>
+                </View>
+              </Pressable>
             ))}
           </View>
         )}
         <View style={styles.balanceList}>
           {groupDetail.balances.map((balance) => (
-            <View key={balance.memberId} style={styles.balanceRow}>
+            <Pressable
+              accessibilityRole="button"
+              key={balance.memberId}
+              onPress={() =>
+                navigation.navigate('MemberDetail', {
+                  groupId,
+                  memberId: balance.memberId,
+                  memberName: balance.memberName,
+                })
+              }
+              style={styles.balanceRow}
+            >
               <Text ellipsizeMode="tail" numberOfLines={1} style={styles.balanceLabel}>
                 {balance.memberAvatar} {balance.memberName}
               </Text>
@@ -115,32 +155,10 @@ export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps)
                   ? copy.receivesAmount(formatCents(Math.abs(balance.netCents)))
                   : copy.sendsAmount(formatCents(Math.abs(balance.netCents)))}
               </Text>
-            </View>
+              <Text style={styles.rowChevron}>›</Text>
+            </Pressable>
           ))}
         </View>
-      </SectionCard>
-
-      <SectionCard title={copy.groupSettings}>
-        <TextInput
-          onChangeText={setGroupNameInput}
-          placeholder={copy.groupNamePlaceholder}
-          placeholderTextColor="#8a8a8a"
-          style={styles.textInput}
-          value={groupNameInput}
-        />
-        <Pressable onPress={() => handleUpdateGroupName(groupDetail.group.id)} style={styles.primaryButton}>
-          <Text style={styles.primaryButtonLabel}>{copy.saveGroupName}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() =>
-            confirmDeleteGroup(groupDetail.group.id, groupDetail.group.name, () =>
-              navigation.popTo('Groups')
-            )
-          }
-          style={styles.dangerButton}
-        >
-          <Text style={styles.dangerButtonLabel}>{copy.deleteGroup}</Text>
-        </Pressable>
       </SectionCard>
     </ScreenScaffold>
   );

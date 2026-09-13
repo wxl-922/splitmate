@@ -95,10 +95,51 @@ export type SettlementTransfer = {
   amountCents: number;
 };
 
+export type TransferRecord = {
+  id: string;
+  groupId: string;
+  fromMemberId: string;
+  fromMemberName: string;
+  fromMemberAvatar: string;
+  toMemberId: string;
+  toMemberName: string;
+  toMemberAvatar: string;
+  amountCents: number;
+  transferredAt: number;
+  createdAt: number;
+};
+
 export type GroupDetail = {
   group: Group;
   members: Member[];
   bills: BillDetails[];
+  recordedTransfers: TransferRecord[];
   balances: MemberBalance[];
   transfers: SettlementTransfer[];
+};
+
+export type SavedGroup = {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type SavedGroupSummary = SavedGroup & {
+  memberCount: number;
+};
+
+export type SavedGroupMember = {
+  id: string;
+  savedGroupId: string;
+  name: string;
+  avatar: string;
+  sortOrder: number;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type SavedGroupDetail = {
+  group: SavedGroup;
+  members: SavedGroupMember[];
 };

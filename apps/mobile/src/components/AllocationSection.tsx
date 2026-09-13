@@ -43,6 +43,7 @@ export function AllocationSection({
 
   return (
     <SectionCard
+      hideBottomDivider={includedEntries.length > 0}
       title={title}
       action={
         <View style={styles.cardActions}>

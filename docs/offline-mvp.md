@@ -6,8 +6,8 @@ Build a first version of Splitmate that works fully offline on iOS and Android, 
 
 ## Product assumptions
 
-- A group exists only on the current device in v1.
-- Not every person in a group needs an account because there are no accounts in v1.
+- A bill group exists only on the current device in v1.
+- Not every person in a bill group needs an account because there are no accounts in v1.
 - Every bill has one or more payer contributions.
   Without payer amounts, we cannot compute the final transfer suggestions shown on the group screen.
 - Money is stored as integer cents, never floating-point dollars.
@@ -22,13 +22,15 @@ Build a first version of Splitmate that works fully offline on iOS and Android, 
 
 ## Screens
 
-1. Group list
-2. Create/edit group
-3. Group details
-4. Create/edit member
-5. Create/edit bill
+1. Bill-group list
+2. Create/edit a bill group, with either manually added members or members copied from a reusable group
+3. Bill-group details
+4. Create/edit bill-group members
+5. Create/edit bills
 6. Settlement summary
-7. AI-assisted bill creation from a natural-language description, available when a Qwen API key is configured
+7. Reusable group list and member management
+8. Settings, including a persisted language preference
+9. AI-assisted bill creation from a natural-language description, available when a Qwen API key is configured
 
 ## Local data model
 
@@ -38,6 +40,27 @@ Build a first version of Splitmate that works fully offline on iOS and Android, 
 - `name`
 - `created_at`
 - `updated_at`
+
+`groups` are the app's primary bill groups: they own members, bills, balances, and settlement history.
+
+### saved_groups
+
+- `id`
+- `name`
+- `created_at`
+- `updated_at`
+
+### saved_group_members
+
+- `id`
+- `saved_group_id`
+- `name`
+- `avatar`
+- `sort_order`
+- `created_at`
+- `updated_at`
+
+Saved groups are reusable member-list templates. Choosing one while creating a bill group copies its members; there is no ongoing link, so later template edits do not alter bill history.
 
 ### members
 
@@ -139,9 +162,9 @@ Example:
 
 This guarantees the total always matches exactly.
 
-## Group balance calculation
+## Bill-group balance calculation
 
-For each member in a group:
+For each member in a bill group:
 
 - `paid_cents` = sum of this member's payer contributions across all bills
 - `owed_cents` = sum of this member's bill shares across all bills
