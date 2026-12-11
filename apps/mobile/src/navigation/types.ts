@@ -18,6 +18,7 @@ export type RootStackParamList = {
     amountCents?: number;
   };
   AiBillCreation: { groupId: string };
+  AiSettings: undefined;
   BillEditor: {
     groupId: string;
     billId?: string;

@@ -14,14 +14,33 @@ import {
   type ParsedExpenseParticipant,
 } from '../lib/expenseParser';
 import type { RootStackParamList } from '../navigation/types';
-import { parseBillCreationMessageWithQwen } from '../services/qwen';
+import {
+  AiKeyMissingError,
+  AiRequestError,
+  checkAiConnection,
+  parseBillCreationMessageWithQwen,
+} from '../services/qwen';
 import { useSplitmate } from '../state/SplitmateProvider';
 import { useColors } from '../state/ThemeProvider';
+import { describeAiError } from '../utils/aiErrors';
 import { useStyles } from './AiBillCreationScreen.styles';
 
 type AiBillCreationScreenProps = StackScreenProps<RootStackParamList, 'AiBillCreation'>;
 
 const MISSING_AI_VALUE = '?';
+
+type ConnectionState =
+  | { kind: 'checking' }
+  | { kind: 'ready' }
+  | { kind: 'failed'; message: string; needsSettings: boolean };
+
+/** Whether the fix for this error is in the AI settings screen, rather than trying again. */
+function errorNeedsSettings(error: unknown) {
+  return (
+    error instanceof AiKeyMissingError ||
+    (error instanceof AiRequestError && [401, 403, 404].includes(error.status))
+  );
+}
 
 export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreenProps) {
   const colors = useColors();
@@ -30,6 +49,10 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
   const [aiParsedBill, setAiParsedBill] = useState<ParsedBillCreationDraft | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
+  // Set when the fix for the error is in the AI settings screen.
+  const [needsAiSettings, setNeedsAiSettings] = useState(false);
+  const [connection, setConnection] = useState<ConnectionState>({ kind: 'checking' });
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
   const {
     groupDetail,
     loadGroup,
@@ -46,11 +69,39 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
     }, [groupId])
   );
 
+  // Checked on every visit, so coming back from the AI settings screen picks up the change.
+  // A configuration that already worked this session is not sent again.
+  useFocusEffect(
+    useCallback(() => {
+      const controller = new AbortController();
+      setConnection({ kind: 'checking' });
+
+      checkAiConnection(controller.signal)
+        .then(() => {
+          if (!controller.signal.aborted) {
+            setConnection({ kind: 'ready' });
+          }
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            setConnection({
+              kind: 'failed',
+              message: describeAiError(error, copy, copy.alertBillNotReadyTitle),
+              needsSettings: errorNeedsSettings(error),
+            });
+          }
+        });
+
+      return () => controller.abort();
+    }, [connectionAttempt, copy])
+  );
+
   // A draft only answers the description it was made from.
   function handleChangeInput(value: string) {
     setAiExpenseInput(value);
     setAiParsedBill(null);
     setAiError(null);
+    setNeedsAiSettings(false);
   }
 
   async function handleAiParse() {
@@ -64,6 +115,7 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
 
     setIsAiLoading(true);
     setAiError(null);
+    setNeedsAiSettings(false);
 
     try {
       const parsedBill = await parseBillCreationMessageWithQwen(trimmedInput, {
@@ -72,7 +124,8 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
       setAiParsedBill(parsedBill);
     } catch (error) {
       setAiParsedBill(null);
-      setAiError(error instanceof Error ? error.message : copy.alertBillNotReadyTitle);
+      setAiError(describeAiError(error, copy, copy.alertBillNotReadyTitle));
+      setNeedsAiSettings(errorNeedsSettings(error));
     } finally {
       setIsAiLoading(false);
     }
@@ -101,6 +154,30 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
 
   const { members } = groupDetail;
   const actionLabel = isAiLoading ? `${copy.aiBillCreationAction}...` : copy.aiBillCreationAction;
+
+  if (connection.kind === 'failed') {
+    return (
+      <ScreenScaffold
+        footer={
+          <PrimaryButton
+            label={connection.needsSettings ? copy.aiKeyMissingAction : copy.aiConnectionRetry}
+            onPress={() =>
+              connection.needsSettings
+                ? navigation.navigate('AiSettings')
+                : setConnectionAttempt((attempt) => attempt + 1)
+            }
+          />
+        }
+      >
+        <View style={styles.unavailable}>
+          <Ionicons color={colors.danger} name="cloud-offline-outline" size={28} />
+          <Text style={styles.unavailableMessage}>{connection.message}</Text>
+        </View>
+      </ScreenScaffold>
+    );
+  }
+
+  const isChecking = connection.kind === 'checking';
 
   function renderParticipants(title: string, entries: ParsedExpenseParticipant[]) {
     return (
@@ -162,8 +239,14 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
     <ScreenScaffold
       footer={
         <PrimaryButton
-          disabled={isAiLoading}
-          label={aiParsedBill ? copy.aiBillCreationUseDraftAction : actionLabel}
+          disabled={isAiLoading || isChecking}
+          label={
+            isChecking
+              ? copy.aiCheckingConnection
+              : aiParsedBill
+                ? copy.aiBillCreationUseDraftAction
+                : actionLabel
+          }
           onPress={aiParsedBill ? handleUseAiDraft : handleAiParse}
         />
       }
@@ -184,6 +267,17 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
         value={aiExpenseInput}
       />
       {aiError ? <Text style={styles.error}>{aiError}</Text> : null}
+      {needsAiSettings ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('AiSettings')}
+          style={styles.example}
+        >
+          <Ionicons color={colors.text} name="key-outline" size={18} />
+          <Text style={styles.exampleLabel}>{copy.aiKeyMissingAction}</Text>
+          <Ionicons color={colors.textMuted} name="chevron-forward" size={18} />
+        </Pressable>
+      ) : null}
       {aiParsedBill ? (
         <>
           {renderDraft(aiParsedBill)}

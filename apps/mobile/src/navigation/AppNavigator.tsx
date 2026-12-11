@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '../components/AppHeader';
 import { AiBillCreationScreen } from '../screens/AiBillCreationScreen';
+import { AiSettingsScreen } from '../screens/AiSettingsScreen';
 import { BillEditorScreen } from '../screens/BillEditorScreen';
 import { BillGroupSettingsScreen } from '../screens/BillGroupSettingsScreen';
 import { BillsScreen } from '../screens/BillsScreen';
@@ -53,6 +54,7 @@ function BillsStackNavigator() {
       <BillsStack.Screen name="Bills" component={BillsScreen} />
       <BillsStack.Screen name="Transfers" component={TransfersScreen} />
       <BillsStack.Screen name="AiBillCreation" component={AiBillCreationScreen} />
+      <BillsStack.Screen name="AiSettings" component={AiSettingsScreen} />
       <BillsStack.Screen
         name="BillEditor"
         component={BillEditorScreen}
@@ -77,6 +79,7 @@ function SettingsStackNavigator() {
   return (
     <SettingsStack.Navigator initialRouteName="Settings" screenOptions={stackScreenOptions}>
       <SettingsStack.Screen name="Settings" component={SettingsScreen} />
+      <SettingsStack.Screen name="AiSettings" component={AiSettingsScreen} />
     </SettingsStack.Navigator>
   );
 }

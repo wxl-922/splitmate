@@ -112,7 +112,7 @@ When a new bill is created:
 - selected payers are split evenly by default
 - each included member gets an even split by default
 
-Users can also start from a natural-language description. The app asks AI to produce a bill draft with title, date, total, payers, and participants, then opens the normal bill editor so the user can review and save it. Manual bill creation remains the offline path; AI-assisted creation requires network access and `EXPO_PUBLIC_QWEN_API_KEY`.
+Users can also start from a natural-language description. The app asks AI to produce a bill draft with title, date, total, payers, and participants, then opens the normal bill editor so the user can review and save it. Manual bill creation remains the offline path; AI-assisted creation requires network access and an AI service the user sets up in Settings: the API key, base URL and model of any OpenAI-compatible provider. The key is kept in the device's secure storage and sent only to that base URL. The AI bill screen checks the connection before the user writes a description.
 
 ## Editing rules
 

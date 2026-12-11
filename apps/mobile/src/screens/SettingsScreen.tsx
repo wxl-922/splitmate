@@ -1,10 +1,16 @@
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
+import { useCallback, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import appConfig from '../../app.json';
 import { ScreenScaffold } from '../components/ScreenScaffold';
 import { SectionHeader } from '../components/SectionHeader';
-import { SettingsList, SettingsOption } from '../components/SettingsList';
+import { SettingsList, SettingsOption, SettingsRow } from '../components/SettingsList';
 import { ThemeCard } from '../components/ThemeCard';
+import { isCompleteAiSettings, normalizeAiSettings } from '../lib/aiSettings';
+import type { RootStackParamList } from '../navigation/types';
+import { loadStoredAiSettings } from '../services/aiSettingsStore';
 import { useSplitmate } from '../state/SplitmateProvider';
 import { createThemedStyles, useTheme } from '../state/ThemeProvider';
 
@@ -12,6 +18,26 @@ export function SettingsScreen() {
   const { language, changeLanguage, copy } = useSplitmate();
   const { theme, changeTheme } = useTheme();
   const styles = useStyles();
+  const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
+  // Shown in place of the key, which never appears outside its own screen.
+  const [aiModel, setAiModel] = useState('');
+
+  // Comes back from the AI settings screen with whatever was saved there.
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+
+      loadStoredAiSettings().then((stored) => {
+        if (isActive) {
+          setAiModel(isCompleteAiSettings(stored) ? normalizeAiSettings(stored).model : '');
+        }
+      });
+
+      return () => {
+        isActive = false;
+      };
+    }, [])
+  );
 
   return (
     <ScreenScaffold>
@@ -48,6 +74,18 @@ export function SettingsScreen() {
             label="English"
             onPress={() => changeLanguage('en')}
             selected={language === 'en'}
+          />
+        </SettingsList>
+      </View>
+
+      <View style={styles.section}>
+        <SectionHeader title={copy.aiSettingsSection} />
+        <SettingsList>
+          <SettingsRow
+            icon="sparkles-outline"
+            label={copy.aiSettingsTitle}
+            onPress={() => navigation.navigate('AiSettings')}
+            value={aiModel || copy.aiSettingsNotSet}
           />
         </SettingsList>
       </View>
@@ -89,8 +127,9 @@ const useStyles = createThemedStyles((colors) => ({
     flexDirection: 'row',
     gap: 12,
     justifyContent: 'center',
-    marginTop: 'auto',
-    paddingTop: 12,
+    // A fixed gap rather than pinned to the bottom: the screen grows when the tab bar hides
+    // on the way into a sub-screen, and a pinned block would jump down during the transition.
+    marginTop: 20,
   },
   icon: {
     borderRadius: 11,

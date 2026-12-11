@@ -32,7 +32,11 @@ export function SettingsRow({ icon, label, value, danger = false, onPress }: Set
         <Ionicons color={danger ? colors.danger : colors.text} name={icon} size={20} />
       </View>
       <Text style={[styles.label, danger ? styles.danger : null]}>{label}</Text>
-      {value ? <Text style={styles.value}>{value}</Text> : null}
+      {value ? (
+        <Text ellipsizeMode="middle" numberOfLines={1} style={styles.value}>
+          {value}
+        </Text>
+      ) : null}
       {danger ? null : <Ionicons color={colors.textMuted} name="chevron-forward" size={18} />}
     </Pressable>
   );
@@ -107,8 +111,11 @@ const useStyles = createThemedStyles((colors) => ({
   danger: {
     color: colors.danger,
   },
+  // Long values, such as a model name, give way to the label.
   value: {
     color: colors.textMuted,
+    flexShrink: 1,
+    maxWidth: '50%',
     fontSize: 15,
     fontWeight: '700',
   },

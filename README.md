@@ -51,7 +51,7 @@ The first implementation pass is now in place for the mobile app:
 - create a bill group with manually added members or copy members from a reusable group
 - add members with name and avatar
 - create and edit multiple bills per group
-- create bill drafts from natural-language descriptions with Qwen when `EXPO_PUBLIC_QWEN_API_KEY` is set
+- create bill drafts from natural-language descriptions with the user's own AI service (API key, base URL and model of any OpenAI-compatible provider, entered in Settings and kept in the device's secure storage)
 - support multiple payers per bill
 - evenly split payments and shares by default
 - rebalance remaining amounts after manual edits

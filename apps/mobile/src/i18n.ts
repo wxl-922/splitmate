@@ -154,6 +154,34 @@ export type AppCopy = {
   aiBillCreationPrompt: string;
   aiBillCreationExamples: (payer: string, friend: string) => string[];
   aiBillCreationRetry: string;
+  aiSettingsSection: string;
+  aiSettingsKeyInvalid: string;
+  aiSettingsTitle: string;
+  aiSettingsNotSet: string;
+  aiSettingsApiKey: string;
+  aiSettingsApiKeyPlaceholder: string;
+  aiSettingsBaseUrl: string;
+  aiSettingsBaseUrlPlaceholder: string;
+  aiSettingsModelPlaceholder: string;
+  aiSettingsModelRequired: string;
+  aiSettingsModel: string;
+  aiSettingsHint: string;
+  aiSettingsTest: string;
+  aiSettingsTesting: string;
+  aiSettingsTestOk: string;
+  aiSettingsSave: string;
+  aiSettingsClear: string;
+  aiSettingsClearConfirm: string;
+  aiSettingsKeyRequired: string;
+  aiSettingsInvalidUrl: string;
+  aiKeyMissing: string;
+  aiKeyMissingAction: string;
+  aiKeyRejected: string;
+  aiRateLimited: string;
+  aiCheckingConnection: string;
+  aiConnectionRetry: string;
+  aiNetworkError: string;
+  aiModelNotFound: string;
 };
 
 const translations: Record<AppLanguage, AppCopy> = {
@@ -325,6 +353,34 @@ const translations: Record<AppLanguage, AppCopy> = {
       `${payer} paid 45 for a taxi, split between everyone`,
     ],
     aiBillCreationRetry: 'Try again',
+    aiSettingsSection: 'AI',
+    aiSettingsKeyInvalid: 'This API key was rejected.',
+    aiSettingsTitle: 'AI service',
+    aiSettingsNotSet: 'Not set',
+    aiSettingsApiKey: 'API key',
+    aiSettingsApiKeyPlaceholder: 'Paste your API key',
+    aiSettingsBaseUrl: 'Base URL',
+    aiSettingsBaseUrlPlaceholder: 'e.g. https://api.example.com/v1',
+    aiSettingsModelPlaceholder: 'Model name from your provider',
+    aiSettingsModelRequired: 'Enter a model name.',
+    aiSettingsModel: 'Model',
+    aiSettingsHint: 'Enter the API key, base URL and model name from your provider. Any OpenAI-compatible service works. Your key is stored only on this device and is sent only to the address above.',
+    aiSettingsTest: 'Test connection',
+    aiSettingsTesting: 'Testing…',
+    aiSettingsTestOk: 'Connected',
+    aiSettingsSave: 'Save',
+    aiSettingsClear: 'Remove key',
+    aiSettingsClearConfirm: 'Remove the saved API key from this device?',
+    aiSettingsKeyRequired: 'Enter an API key first.',
+    aiSettingsInvalidUrl: 'Enter an address starting with https://',
+    aiKeyMissing: 'Set up your AI service (API key, base URL and model) to use this.',
+    aiKeyMissingAction: 'Set up API key',
+    aiKeyRejected: 'The API key was rejected. Check it in Settings.',
+    aiRateLimited: 'The AI service is busy or your credit has run out.',
+    aiCheckingConnection: 'Connecting…',
+    aiConnectionRetry: 'Try again',
+    aiNetworkError: 'Could not reach the AI service. Check your connection or the base URL.',
+    aiModelNotFound: 'The model or base URL was not found. Check them in Settings.',
   },
   zh: {
     appTitle: 'Splitmate',
@@ -492,6 +548,34 @@ const translations: Record<AppLanguage, AppCopy> = {
       `${payer}打车付了45，大家平分`,
     ],
     aiBillCreationRetry: '重新生成',
+    aiSettingsSection: 'AI',
+    aiSettingsKeyInvalid: '这个 API Key 无效。',
+    aiSettingsTitle: 'AI 服务',
+    aiSettingsNotSet: '未设置',
+    aiSettingsApiKey: 'API Key',
+    aiSettingsApiKeyPlaceholder: '粘贴你的 API Key',
+    aiSettingsBaseUrl: '接口地址',
+    aiSettingsBaseUrlPlaceholder: '例如 https://api.example.com/v1',
+    aiSettingsModelPlaceholder: '服务商提供的模型名称',
+    aiSettingsModelRequired: '请填写模型名称。',
+    aiSettingsModel: '模型',
+    aiSettingsHint: '填写你的服务商提供的 API Key、接口地址和模型名称，支持任意 OpenAI 兼容接口。Key 只保存在这台设备上，只会发送到上面的接口地址。',
+    aiSettingsTest: '测试连接',
+    aiSettingsTesting: '测试中…',
+    aiSettingsTestOk: '连接成功',
+    aiSettingsSave: '保存',
+    aiSettingsClear: '清除 Key',
+    aiSettingsClearConfirm: '要从这台设备上清除已保存的 API Key 吗？',
+    aiSettingsKeyRequired: '请先填写 API Key。',
+    aiSettingsInvalidUrl: '请输入以 https:// 开头的地址。',
+    aiKeyMissing: '先在设置里填好 AI 服务（API Key、接口地址和模型）才能使用。',
+    aiKeyMissingAction: '去设置',
+    aiKeyRejected: 'API Key 无效，请到设置里检查。',
+    aiRateLimited: 'AI 服务繁忙，或者额度已经用完。',
+    aiCheckingConnection: '正在连接…',
+    aiConnectionRetry: '重新连接',
+    aiNetworkError: '连不上 AI 服务，请检查网络或接口地址。',
+    aiModelNotFound: '找不到这个模型或接口地址，请到设置里检查。',
   },
 };
 

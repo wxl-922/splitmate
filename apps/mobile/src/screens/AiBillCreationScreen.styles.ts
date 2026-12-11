@@ -35,6 +35,21 @@ export const useStyles = createThemedStyles((colors) => ({
     fontSize: 15,
     lineHeight: 21,
   },
+  unavailable: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: 22,
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 28,
+  },
+  unavailableMessage: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '700',
+    lineHeight: 23,
+    textAlign: 'center',
+  },
   error: {
     color: colors.danger,
     fontSize: 14,

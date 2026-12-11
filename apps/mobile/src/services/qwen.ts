@@ -1,13 +1,32 @@
+import {
+  type AiSettings,
+  isCompleteAiSettings,
+  isUnsupportedJsonSchemaError,
+  normalizeAiSettings,
+} from '../lib/aiSettings';
 import type { ParsedBillCreationDraft } from '../lib/expenseParser';
 
+import { loadStoredAiSettings } from './aiSettingsStore';
 import { BILL_PARSER_SYSTEM_PROMPT } from './billParserPrompt';
 
-const EXPO_PUBLIC_QWEN_API_KEY = process.env.EXPO_PUBLIC_QWEN_API_KEY;
-const EXPO_PUBLIC_QWEN_BASE_URL = process.env.EXPO_PUBLIC_QWEN_BASE_URL;
-const EXPO_PUBLIC_QWEN_MODEL = process.env.EXPO_PUBLIC_QWEN_MODEL;
+/** Settings has no complete API key, base URL and model. */
+export class AiKeyMissingError extends Error {
+  constructor() {
+    super('No AI service is set up.');
+    this.name = 'AiKeyMissingError';
+  }
+}
 
-const DEFAULT_QWEN_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
-const DEFAULT_QWEN_MODEL = 'qwen-plus';
+/** The AI service answered with an HTTP error. */
+export class AiRequestError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'AiRequestError';
+    this.status = status;
+  }
+}
 
 type QwenRole = 'system' | 'user' | 'assistant' | 'tool';
 
@@ -26,7 +45,7 @@ type QwenJsonSchemaResponseFormat = {
 };
 
 type QwenTextResponseFormat = {
-  type: 'text';
+  type: 'text' | 'json_object';
 };
 
 type QwenResponseFormat = QwenJsonSchemaResponseFormat | QwenTextResponseFormat;
@@ -59,12 +78,6 @@ type QwenChatResponse = {
     completion_tokens?: number;
     total_tokens?: number;
   };
-};
-
-type QwenRuntimeConfig = {
-  apiKey: string;
-  baseUrl: string;
-  model: string;
 };
 
 type AiBillParticipant = {
@@ -128,20 +141,23 @@ const BILL_PARSER_RESPONSE_FORMAT: QwenJsonSchemaResponseFormat = {
   },
 };
 
-function getQwenConfig(): QwenRuntimeConfig {
-  const apiKey = EXPO_PUBLIC_QWEN_API_KEY?.trim();
+/** The AI service the user set up in Settings; there is no other source. */
+async function getAiConfig(): Promise<AiSettings> {
+  const stored = await loadStoredAiSettings();
 
-  if (!apiKey) {
-    throw new Error(
-      'Missing EXPO_PUBLIC_QWEN_API_KEY. Add it to apps/mobile/.env for local development.'
-    );
+  if (!isCompleteAiSettings(stored)) {
+    throw new AiKeyMissingError();
   }
 
-  return {
-    apiKey,
-    baseUrl: (EXPO_PUBLIC_QWEN_BASE_URL || DEFAULT_QWEN_BASE_URL).trim().replace(/\/+$/, ''),
-    model: (EXPO_PUBLIC_QWEN_MODEL || DEFAULT_QWEN_MODEL).trim(),
-  };
+  return normalizeAiSettings(stored);
+}
+
+// The configuration that last answered a request, so the AI bill screen does not check it again
+// on every visit. Kept in memory only, and it lapses as soon as any of the three values change.
+let verifiedConfigFingerprint: string | null = null;
+
+function fingerprintConfig(config: AiSettings) {
+  return [config.baseUrl, config.model, config.apiKey].join('\n');
 }
 
 function buildChatCompletionsUrl(baseUrl: string) {
@@ -209,7 +225,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseRequiredString(value: unknown, fieldName: string) {
   if (typeof value !== 'string') {
-    throw new Error(`Qwen returned invalid bill JSON: ${fieldName} must be a string.`);
+    throw new Error(`AI returned invalid bill JSON: ${fieldName} must be a string.`);
   }
 
   return value;
@@ -224,18 +240,18 @@ function parseRequiredNumberOrNull(value: unknown, fieldName: string) {
     return value;
   }
 
-  throw new Error(`Qwen returned invalid bill JSON: ${fieldName} must be a number or null.`);
+  throw new Error(`AI returned invalid bill JSON: ${fieldName} must be a number or null.`);
 }
 
 function parseAiBillParticipants(value: unknown, fieldName: string) {
   if (!Array.isArray(value)) {
-    throw new Error(`Qwen returned invalid bill JSON: ${fieldName} must be an array.`);
+    throw new Error(`AI returned invalid bill JSON: ${fieldName} must be an array.`);
   }
 
   return value.map((participant, index) => {
     if (!isRecord(participant)) {
       throw new Error(
-        `Qwen returned invalid bill JSON: ${fieldName}[${index}] must be an object.`
+        `AI returned invalid bill JSON: ${fieldName}[${index}] must be an object.`
       );
     }
 
@@ -251,7 +267,7 @@ function parseAiBillParseResultJson(response: string): AiBillParseResult {
     const parsedResult = JSON.parse(response) as unknown;
 
     if (!isRecord(parsedResult)) {
-      throw new Error('Qwen returned invalid bill JSON: response must be an object.');
+      throw new Error('AI returned invalid bill JSON: response must be an object.');
     }
 
     const result = {
@@ -263,16 +279,16 @@ function parseAiBillParseResultJson(response: string): AiBillParseResult {
     } satisfies AiBillParseResult;
 
     if (parsePromptDate(result.date) === undefined) {
-      throw new Error('Qwen returned invalid bill JSON: date must use MM/DD/YYYY.');
+      throw new Error('AI returned invalid bill JSON: date must use MM/DD/YYYY.');
     }
 
     return result;
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith('Qwen returned invalid bill JSON')) {
+    if (error instanceof Error && error.message.startsWith('AI returned invalid bill JSON')) {
       throw error;
     }
 
-    throw new Error('Qwen returned a response that could not be parsed as bill JSON.');
+    throw new Error('AI returned a response that could not be parsed as bill JSON.');
   }
 }
 
@@ -283,19 +299,19 @@ async function parseQwenError(response: Response) {
       message?: string;
     };
 
-    return body.error?.message || body.message || `Qwen request failed with ${response.status}`;
+    return body.error?.message || body.message || `AI request failed with ${response.status}`;
   } catch {
-    return `Qwen request failed with ${response.status}`;
+    return `AI request failed with ${response.status}`;
   }
 }
 
-async function createQwenChatCompletion(request: QwenChatRequest): Promise<QwenChatResponse> {
-  const config = getQwenConfig();
-
-  // Local development only:
-  // This app currently calls Qwen directly from the client because there is no backend yet.
-  // EXPO_PUBLIC_* variables are embedded in the frontend bundle, so this is not secure for production.
-  const response = await fetch(buildChatCompletionsUrl(config.baseUrl), {
+async function postChatCompletion(
+  config: AiSettings,
+  request: QwenChatRequest,
+  responseFormat: QwenResponseFormat | undefined
+) {
+  // There is no backend: the request goes straight from the device to the user's own provider.
+  return fetch(buildChatCompletionsUrl(config.baseUrl), {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${config.apiKey}`,
@@ -306,30 +322,86 @@ async function createQwenChatCompletion(request: QwenChatRequest): Promise<QwenC
       messages: request.messages,
       temperature: request.temperature ?? 0.2,
       max_tokens: request.maxTokens,
-      response_format: request.responseFormat,
+      response_format: responseFormat,
     }),
     signal: request.signal,
   });
+}
+
+async function createQwenChatCompletion(
+  request: QwenChatRequest,
+  config?: AiSettings
+): Promise<QwenChatResponse> {
+  const resolvedConfig = config ?? (await getAiConfig());
+  let response = await postChatCompletion(resolvedConfig, request, request.responseFormat);
 
   if (!response.ok) {
-    throw new Error(await parseQwenError(response));
+    let message = await parseQwenError(response);
+
+    // Not every OpenAI-compatible service takes json_schema (DeepSeek only has JSON mode).
+    // The prompt already asks for JSON, and the reply is validated below either way.
+    if (
+      request.responseFormat?.type === 'json_schema' &&
+      isUnsupportedJsonSchemaError(response.status, message)
+    ) {
+      response = await postChatCompletion(resolvedConfig, request, { type: 'json_object' });
+      message = response.ok ? '' : await parseQwenError(response);
+    }
+
+    if (!response.ok) {
+      throw new AiRequestError(response.status, message);
+    }
   }
 
-  return (await response.json()) as QwenChatResponse;
+  const body = (await response.json()) as QwenChatResponse;
+  verifiedConfigFingerprint = fingerprintConfig(resolvedConfig);
+
+  return body;
 }
 
 async function createQwenTextResponse(request: QwenChatRequest): Promise<string> {
   const response = await createQwenChatCompletion(request);
-  return response.choices[0]?.message.content?.trim() || '';
+  const content = response.choices[0]?.message.content?.trim() || '';
+
+  // Some models wrap JSON in a Markdown fence even when told not to.
+  return content.replace(/^```(?:json)?\s*/iu, '').replace(/\s*```$/u, '');
+}
+
+function sendConnectionProbe(config: AiSettings, signal?: AbortSignal) {
+  return createQwenChatCompletion(
+    {
+      messages: [{ role: 'user', content: 'Reply with OK.' }],
+      maxTokens: 5,
+      temperature: 0,
+      signal,
+    },
+    config
+  );
+}
+
+/** Sends the smallest possible request, to check settings before they are saved. */
+export async function testAiConnection(settings: AiSettings, signal?: AbortSignal) {
+  await sendConnectionProbe(normalizeAiSettings(settings), signal);
+}
+
+/**
+ * Checks the configuration in use before the user writes a description for nothing.
+ * Throws AiKeyMissingError or AiRequestError; skips the request if it already worked this session.
+ */
+export async function checkAiConnection(signal?: AbortSignal) {
+  const config = await getAiConfig();
+
+  if (verifiedConfigFingerprint === fingerprintConfig(config)) {
+    return;
+  }
+
+  await sendConnectionProbe(config, signal);
 }
 
 export async function parseBillCreationMessageWithQwen(
   userMessage: string,
   options?: BillParserOptions
 ): Promise<ParsedBillCreationDraft> {
-  // Local development only:
-  // This direct frontend AI call is meant to help bill creation before a backend exists.
-  // It is not secure for production and should later move to a server-side integration.
   const currentDate = formatPromptDate(new Date());
   const groupMembers = options?.memberNames?.map((name) => name.trim()).filter(Boolean) ?? [];
   const response = await createQwenTextResponse({

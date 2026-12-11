@@ -101,7 +101,9 @@ export function AppHeader({ navigation, options, route }: StackHeaderProps) {
         ? copy.savedGroupSettings
         : route.name === 'Transfers'
           ? copy.transfersShort
-          : defaultTitle;
+          : route.name === 'AiSettings'
+            ? copy.aiSettingsTitle
+            : defaultTitle;
   const isRootScreen =
     route.name === 'Groups' || route.name === 'SavedGroups' || route.name === 'Settings';
   const canGoBack = !isRootScreen && navigation.canGoBack();
