@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { formatMonthLabel } from '../lib/date';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
 import type { Bill } from '../types';
 
 type BillRowProps = {
@@ -15,6 +15,7 @@ type BillRowProps = {
 };
 
 export function BillRow({ bill, detail, amount, onPress }: BillRowProps) {
+  const styles = useStyles();
   const { language } = useSplitmate();
 
   return (
@@ -38,7 +39,7 @@ export function BillRow({ bill, detail, amount, onPress }: BillRowProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   row: {
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -82,4 +83,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
   },
-});
+}));

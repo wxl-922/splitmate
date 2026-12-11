@@ -1,8 +1,7 @@
-import { StyleSheet } from 'react-native';
 
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
 
-export const sharedStyles = StyleSheet.create({
+export const useSharedStyles = createThemedStyles((colors) => ({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
@@ -58,4 +57,4 @@ export const sharedStyles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
   },
-});
+}));

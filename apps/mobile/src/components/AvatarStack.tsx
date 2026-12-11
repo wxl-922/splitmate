@@ -1,6 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { colors } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
 import type { Person } from '../types';
 import { MemberAvatar } from './MemberAvatar';
 
@@ -13,6 +13,8 @@ type AvatarStackProps = {
 };
 
 export function AvatarStack({ people, size, maxVisible, background }: AvatarStackProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const hiddenCount = people.length - maxVisible;
 
   return (
@@ -38,7 +40,7 @@ export function AvatarStack({ people, size, maxVisible, background }: AvatarStac
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   row: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -52,4 +54,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginLeft: 6,
   },
-});
+}));

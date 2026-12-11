@@ -14,10 +14,10 @@ import { applyKeypadKey, type KeypadKey } from '../lib/keypad';
 import { formatCents } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { useColors } from '../state/ThemeProvider';
 import type { BillDraft, EditableAllocation } from '../types';
 import { sumIncluded } from '../utils/display';
-import { styles } from './BillEditorScreen.styles';
+import { useStyles } from './BillEditorScreen.styles';
 
 type BillEditorScreenProps = StackScreenProps<RootStackParamList, 'BillEditor'>;
 
@@ -35,6 +35,8 @@ function getLayout(usableHeight: number) {
 }
 
 export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const [section, setSection] = useState<'payments' | 'shares'>('payments');
   const [isDateOpen, setIsDateOpen] = useState(false);
   // The first digit after picking an amount replaces it instead of extending it.

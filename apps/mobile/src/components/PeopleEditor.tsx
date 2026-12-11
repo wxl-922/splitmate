@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
 import type { Person } from '../types';
 import { MemberAvatar } from './MemberAvatar';
 import { MemberSheet, type PersonInput } from './MemberSheet';
@@ -19,6 +19,8 @@ const AVATAR_SIZE = 60;
 
 /** Everyone in a group as a grid. Tapping someone, or "add", opens the member sheet. */
 export function PeopleEditor({ people, onSave, onRemove, getRemovalBlocker }: PeopleEditorProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const { copy } = useSplitmate();
   const [sheet, setSheet] = useState<{ person?: Person } | null>(null);
 
@@ -31,7 +33,7 @@ export function PeopleEditor({ people, onSave, onRemove, getRemovalBlocker }: Pe
         style={styles.tile}
       >
         <View style={styles.addCircle}>
-          <Ionicons color={colors.accent} name="add" size={30} />
+          <Ionicons color={colors.accentInk} name="add" size={30} />
         </View>
         <Text numberOfLines={1} style={[styles.name, styles.addLabel]}>
           {copy.add}
@@ -70,7 +72,7 @@ export function PeopleEditor({ people, onSave, onRemove, getRemovalBlocker }: Pe
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -85,7 +87,7 @@ const styles = StyleSheet.create({
   },
   addCircle: {
     alignItems: 'center',
-    borderColor: colors.accent,
+    borderColor: colors.accentInk,
     borderRadius: AVATAR_SIZE / 2,
     borderStyle: 'dashed',
     borderWidth: 2,
@@ -100,6 +102,6 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   addLabel: {
-    color: colors.accent,
+    color: colors.accentInk,
   },
-});
+}));

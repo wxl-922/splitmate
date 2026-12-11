@@ -1,6 +1,6 @@
-import { StyleSheet, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 
-import { colors } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
 
 type NameFieldProps = {
   placeholder: string;
@@ -11,6 +11,9 @@ type NameFieldProps = {
 
 /** A name written the way it will appear as a title, rather than in a form box. */
 export function NameField({ placeholder, value, onChangeText, autoFocus }: NameFieldProps) {
+  const colors = useColors();
+  const styles = useStyles();
+
   return (
     <TextInput
       accessibilityLabel={placeholder}
@@ -25,7 +28,7 @@ export function NameField({ placeholder, value, onChangeText, autoFocus }: NameF
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   input: {
     borderBottomColor: colors.line,
     borderBottomWidth: 2,
@@ -38,4 +41,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingTop: 8,
   },
-});
+}));

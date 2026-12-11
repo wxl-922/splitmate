@@ -16,14 +16,16 @@ import {
 import type { RootStackParamList } from '../navigation/types';
 import { parseBillCreationMessageWithQwen } from '../services/qwen';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
-import { styles } from './AiBillCreationScreen.styles';
+import { useColors } from '../state/ThemeProvider';
+import { useStyles } from './AiBillCreationScreen.styles';
 
 type AiBillCreationScreenProps = StackScreenProps<RootStackParamList, 'AiBillCreation'>;
 
 const MISSING_AI_VALUE = '?';
 
 export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreenProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const [aiExpenseInput, setAiExpenseInput] = useState('');
   const [aiParsedBill, setAiParsedBill] = useState<ParsedBillCreationDraft | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);

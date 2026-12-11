@@ -15,7 +15,7 @@ import { formatCents } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
 import type { BillDetails } from '../types';
-import { styles } from './BillsScreen.styles';
+import { useStyles } from './BillsScreen.styles';
 
 type BillsScreenProps = StackScreenProps<RootStackParamList, 'Bills'>;
 
@@ -37,6 +37,7 @@ function groupByMonth(bills: BillDetails[]) {
 }
 
 export function BillsScreen({ navigation, route }: BillsScreenProps) {
+  const styles = useStyles();
   const {
     groupDetail,
     billSearchQuery,

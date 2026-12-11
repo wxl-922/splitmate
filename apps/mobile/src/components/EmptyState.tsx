@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { colors } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
 import { PrimaryButton } from './PrimaryButton';
 
 type EmptyStateProps = {
@@ -12,6 +12,9 @@ type EmptyStateProps = {
 };
 
 export function EmptyState({ icon, title, action }: EmptyStateProps) {
+  const colors = useColors();
+  const styles = useStyles();
+
   return (
     <View style={styles.wrap}>
       <View style={styles.icon}>
@@ -27,7 +30,7 @@ export function EmptyState({ icon, title, action }: EmptyStateProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   wrap: {
     alignItems: 'center',
     flexGrow: 1,
@@ -53,4 +56,4 @@ const styles = StyleSheet.create({
     marginTop: 8,
     minWidth: 200,
   },
-});
+}));

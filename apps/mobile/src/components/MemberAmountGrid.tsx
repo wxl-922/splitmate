@@ -1,9 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { formatCents } from '../lib/money';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors, NARROW_WIDTH } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
+import { NARROW_WIDTH } from '../theme';
 import type { EditableAllocation } from '../types';
 import { MemberAvatar } from './MemberAvatar';
 
@@ -28,6 +29,8 @@ export function MemberAmountGrid({
   maxRows,
   onPressMember,
 }: MemberAmountGridProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const { copy } = useSplitmate();
   const { width } = useWindowDimensions();
   // Four columns would leave too little room for the amounts on narrow screens.
@@ -105,7 +108,7 @@ export function MemberAmountGrid({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   scroller: {
     flexGrow: 0,
     marginHorizontal: -SCREEN_INSET,
@@ -135,7 +138,7 @@ const styles = StyleSheet.create({
     borderColor: colors.text,
   },
   chipEditing: {
-    borderColor: colors.accent,
+    borderColor: colors.accentInk,
   },
   name: {
     color: colors.text,
@@ -165,4 +168,4 @@ const styles = StyleSheet.create({
   excludedText: {
     color: colors.textMuted,
   },
-});
+}));

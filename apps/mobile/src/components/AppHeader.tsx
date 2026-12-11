@@ -2,9 +2,9 @@ import type { StackHeaderProps } from '@react-navigation/stack';
 import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { sharedStyles as styles } from '../styles/sharedStyles';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { useColors } from '../state/ThemeProvider';
+import { useSharedStyles } from '../styles/sharedStyles';
 import { HeaderIconButton } from './HeaderIconButton';
 
 function getTitle(
@@ -69,6 +69,8 @@ function getTitle(
 }
 
 export function AppHeader({ navigation, options, route }: StackHeaderProps) {
+  const colors = useColors();
+  const styles = useSharedStyles();
   const { groupDetail, copy } = useSplitmate();
   const savedGroupParams =
     route.name === 'SavedGroupDetail'

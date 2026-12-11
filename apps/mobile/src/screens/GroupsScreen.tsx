@@ -11,11 +11,12 @@ import { formatCents } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
 import type { GroupSummary } from '../types';
-import { styles } from './GroupsScreen.styles';
+import { useStyles } from './GroupsScreen.styles';
 
 type GroupsScreenProps = StackScreenProps<RootStackParamList, 'Groups'>;
 
 export function GroupsScreen({ navigation }: GroupsScreenProps) {
+  const styles = useStyles();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { groups, refreshGroups, copy } = useSplitmate();

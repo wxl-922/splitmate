@@ -1,8 +1,6 @@
-import { StyleSheet } from 'react-native';
+import { createThemedStyles } from '../state/ThemeProvider';
 
-import { colors } from '../theme';
-
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((colors) => ({
   list: {
     gap: 14,
   },
@@ -35,4 +33,4 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
   },
-});
+}));

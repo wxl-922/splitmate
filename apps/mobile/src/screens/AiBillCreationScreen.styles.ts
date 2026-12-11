@@ -1,8 +1,6 @@
-import { StyleSheet } from 'react-native';
+import { createThemedStyles } from '../state/ThemeProvider';
 
-import { colors } from '../theme';
-
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((colors) => ({
   prompt: {
     color: colors.text,
     fontSize: 28,
@@ -105,4 +103,4 @@ export const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-});
+}));

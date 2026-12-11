@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
 
 type SegmentedControlProps<Key extends string> = {
   options: { key: Key; label: string }[];
@@ -13,6 +13,8 @@ export function SegmentedControl<Key extends string>({
   value,
   onChange,
 }: SegmentedControlProps<Key>) {
+  const styles = useStyles();
+
   return (
     <View style={styles.track}>
       {options.map(({ key, label }) => {
@@ -40,7 +42,7 @@ export function SegmentedControl<Key extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   track: {
     backgroundColor: colors.sunken,
     borderRadius: 18,
@@ -65,6 +67,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   labelActive: {
-    color: colors.onAccent,
+    color: colors.background,
   },
-});
+}));

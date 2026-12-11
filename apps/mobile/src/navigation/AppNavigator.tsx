@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import {
   DarkTheme,
+  DefaultTheme,
   getFocusedRouteNameFromRoute,
   NavigationContainer,
 } from '@react-navigation/native';
@@ -25,7 +26,7 @@ import { SavedGroupsScreen } from '../screens/SavedGroupsScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { TransfersScreen } from '../screens/TransfersScreen';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { useColors, useTheme } from '../state/ThemeProvider';
 import type { RootStackParamList, RootTabParamList } from './types';
 
 const BillsStack = createStackNavigator<RootStackParamList>();
@@ -35,14 +36,8 @@ const Tab = createBottomTabNavigator<RootTabParamList>();
 
 const ROOT_ROUTES = ['Groups', 'SavedGroups', 'Settings'];
 
-const navigationTheme = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: colors.background, card: colors.sunken },
-};
-
 const stackScreenOptions = {
   animation: 'slide_from_right' as const,
-  cardStyle: { backgroundColor: colors.background },
   header: (props: Parameters<typeof AppHeader>[0]) => <AppHeader {...props} />,
 };
 
@@ -93,7 +88,14 @@ function isRootRoute(routeName: string | undefined) {
 
 export function AppNavigator() {
   const { copy } = useSplitmate();
+  const { theme } = useTheme();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
+  const baseTheme = theme === 'dark' ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...baseTheme,
+    colors: { ...baseTheme.colors, background: colors.background, card: colors.sunken },
+  };
 
   return (
     <NavigationContainer theme={navigationTheme}>
@@ -101,7 +103,7 @@ export function AppNavigator() {
         initialRouteName="BillsTab"
         screenOptions={({ route }) => ({
           headerShown: false,
-          tabBarActiveTintColor: colors.accent,
+          tabBarActiveTintColor: colors.accentInk,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
           tabBarStyle: {

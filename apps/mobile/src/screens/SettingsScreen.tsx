@@ -1,59 +1,110 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
+import appConfig from '../../app.json';
 import { ScreenScaffold } from '../components/ScreenScaffold';
 import { SectionHeader } from '../components/SectionHeader';
-import { SegmentedControl } from '../components/SegmentedControl';
+import { SettingsList, SettingsOption } from '../components/SettingsList';
+import { ThemeCard } from '../components/ThemeCard';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { createThemedStyles, useTheme } from '../state/ThemeProvider';
 
 export function SettingsScreen() {
   const { language, changeLanguage, copy } = useSplitmate();
+  const { theme, changeTheme } = useTheme();
+  const styles = useStyles();
 
   return (
     <ScreenScaffold>
-      <View style={styles.app}>
+      <View style={styles.section}>
+        <SectionHeader title={copy.themeSetting} />
+        <View accessibilityRole="radiogroup" style={styles.themes}>
+          <ThemeCard
+            label={copy.lightTheme}
+            onPress={() => changeTheme('light')}
+            selected={theme === 'light'}
+            theme="light"
+          />
+          <ThemeCard
+            label={copy.darkTheme}
+            onPress={() => changeTheme('dark')}
+            selected={theme === 'dark'}
+            theme="dark"
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <SectionHeader title={copy.languageSetting} />
+        <SettingsList>
+          <SettingsOption
+            glyph="中"
+            label="简体中文"
+            onPress={() => changeLanguage('zh')}
+            selected={language === 'zh'}
+          />
+          <View style={styles.divider} />
+          <SettingsOption
+            glyph="En"
+            label="English"
+            onPress={() => changeLanguage('en')}
+            selected={language === 'en'}
+          />
+        </SettingsList>
+      </View>
+
+      <View style={styles.about}>
         <Image
           accessibilityIgnoresInvertColors
-          source={require('../../assets/splitmate_icon_1024x1024.png')}
+          source={require('../../assets/logo/coin-icon.png')}
           style={styles.icon}
         />
-        <Text style={styles.name}>{copy.appTitle}</Text>
-      </View>
-      <View style={styles.card}>
-        <SectionHeader title={copy.languageSetting} />
-        <SegmentedControl
-          onChange={changeLanguage}
-          options={[
-            { key: 'zh', label: '简体中文' },
-            { key: 'en', label: 'English' },
-          ]}
-          value={language}
-        />
+        <View>
+          <Text style={styles.name}>{copy.appTitle}</Text>
+          <Text style={styles.version}>
+            {copy.versionLabel} {appConfig.expo.version}
+          </Text>
+        </View>
       </View>
     </ScreenScaffold>
   );
 }
 
-const styles = StyleSheet.create({
-  app: {
-    alignItems: 'center',
+const useStyles = createThemedStyles((colors) => ({
+  section: {
     gap: 12,
-    paddingVertical: 20,
+    marginBottom: 12,
+  },
+  themes: {
+    flexDirection: 'row',
+    gap: 14,
+  },
+  // Starts where the labels do.
+  divider: {
+    backgroundColor: colors.raised,
+    height: StyleSheet.hairlineWidth * 2,
+    marginLeft: 70,
+  },
+  about: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'center',
+    marginTop: 'auto',
+    paddingTop: 12,
   },
   icon: {
-    borderRadius: 24,
-    height: 96,
-    width: 96,
+    borderRadius: 11,
+    height: 44,
+    width: 44,
   },
   name: {
     color: colors.text,
-    fontSize: 24,
-    fontWeight: '900',
+    fontSize: 16,
+    fontWeight: '800',
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 22,
-    gap: 14,
-    padding: 18,
+  version: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '600',
   },
-});
+}));

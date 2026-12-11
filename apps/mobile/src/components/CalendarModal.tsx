@@ -12,7 +12,7 @@ import {
   weekdayLabels,
 } from '../lib/date';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
 import { HeaderIconButton } from './HeaderIconButton';
 
 type CalendarModalProps = {
@@ -23,6 +23,8 @@ type CalendarModalProps = {
 
 /** Picking a day applies it and closes the calendar. */
 export function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const { language, copy } = useSplitmate();
   const [{ year, month }, setShown] = useState(() => {
     const date = new Date(value);
@@ -186,7 +188,7 @@ const MONTH_WIDTH = '33.33%';
 // Six weeks, the most a month can span, so the arrows stay put from month to month.
 const GRID_HEIGHT = WEEKDAY_HEIGHT + DAY_HEIGHT * 6;
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   backdrop: {
     alignItems: 'center',
     backgroundColor: colors.backdrop,
@@ -296,4 +298,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
   },
-});
+}));

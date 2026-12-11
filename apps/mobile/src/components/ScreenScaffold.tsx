@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { sharedStyles } from '../styles/sharedStyles';
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
+import { useSharedStyles } from '../styles/sharedStyles';
 
 type ScreenScaffoldProps = {
   children?: ReactNode;
@@ -21,6 +21,8 @@ export function ScreenScaffold({
   footer,
   footerFollowsKeyboard = false,
 }: ScreenScaffoldProps) {
+  const sharedStyles = useSharedStyles();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const keyboardDismissMode = Platform.OS === 'ios' ? 'interactive' : 'none';
   const contentContainerStyle = [
@@ -64,7 +66,7 @@ export function ScreenScaffold({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   screen: {
     backgroundColor: colors.background,
     flex: 1,
@@ -74,4 +76,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 10,
   },
-});
+}));

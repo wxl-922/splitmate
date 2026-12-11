@@ -4,28 +4,33 @@
     "slug": "splitmate-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/splitmate_icon_1024x1024.png",
-    "userInterfaceStyle": "dark",
+    "icon": "./assets/logo/coin-icon.png",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/splitmate_icon_1024x1024.png",
+      "image": "./assets/logo/coin-splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#121A2E"
+      "backgroundColor": "#000000"
     },
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "splash": {
+        "image": "./assets/logo/coin-splash-android.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#000000"
+      },
       "adaptiveIcon": {
-        "foregroundImage": "./assets/splitmate_icon_1024x1024.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/logo/coin-adaptive.png",
+        "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.wxl922.splitmatemobile"
     },
     "web": {
-      "favicon": "./assets/splitmate_icon_1024x1024.png"
+      "favicon": "./assets/logo/coin-icon.png"
     },
     "plugins": [
       "expo-sqlite"

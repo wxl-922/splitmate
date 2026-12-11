@@ -8,6 +8,10 @@ export type AppCopy = {
   groupsTab: string;
   settingsTab: string;
   languageSetting: string;
+  themeSetting: string;
+  lightTheme: string;
+  darkTheme: string;
+  versionLabel: string;
   createSavedGroup: string;
   createSavedGroupAction: string;
   savedGroupNamePlaceholder: string;
@@ -159,6 +163,10 @@ const translations: Record<AppLanguage, AppCopy> = {
     groupsTab: 'Groups',
     settingsTab: 'Settings',
     languageSetting: 'Language',
+    themeSetting: 'Appearance',
+    lightTheme: 'Light',
+    darkTheme: 'Dark',
+    versionLabel: 'Version',
     createSavedGroup: 'Create group',
     createSavedGroupAction: 'Create group',
     savedGroupNamePlaceholder: 'Group name',
@@ -324,6 +332,10 @@ const translations: Record<AppLanguage, AppCopy> = {
     groupsTab: '群组',
     settingsTab: '设置',
     languageSetting: '语言',
+    themeSetting: '外观',
+    lightTheme: '日间',
+    darkTheme: '夜间',
+    versionLabel: '版本',
     createSavedGroup: '创建群组',
     createSavedGroupAction: '创建群组',
     savedGroupNamePlaceholder: '群组名称',

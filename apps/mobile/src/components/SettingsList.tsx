@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { colors } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
 
 export function SettingsList({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+
   return <View style={styles.list}>{children}</View>;
 }
 
@@ -17,6 +19,9 @@ type SettingsRowProps = {
 };
 
 export function SettingsRow({ icon, label, value, danger = false, onPress }: SettingsRowProps) {
+  const colors = useColors();
+  const styles = useStyles();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -33,7 +38,38 @@ export function SettingsRow({ icon, label, value, danger = false, onPress }: Set
   );
 }
 
-const styles = StyleSheet.create({
+type SettingsOptionProps = {
+  /** A character or two that stands for the option, in place of an icon. */
+  glyph: string;
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+};
+
+/** One of several choices, with a check mark on the current one. */
+export function SettingsOption({ glyph, label, selected, onPress }: SettingsOptionProps) {
+  const colors = useColors();
+  const styles = useStyles();
+
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
+    >
+      <View style={styles.icon}>
+        <Text allowFontScaling={false} style={styles.glyph}>
+          {glyph}
+        </Text>
+      </View>
+      <Text style={styles.label}>{label}</Text>
+      {selected ? <Ionicons color={colors.accentInk} name="checkmark-circle" size={24} /> : null}
+    </Pressable>
+  );
+}
+
+const useStyles = createThemedStyles((colors) => ({
   list: {
     backgroundColor: colors.surface,
     borderRadius: 22,
@@ -57,6 +93,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 40,
   },
+  glyph: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '800',
+  },
   label: {
     color: colors.text,
     flex: 1,
@@ -71,4 +112,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-});
+}));

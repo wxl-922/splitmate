@@ -1,8 +1,6 @@
-import { StyleSheet } from 'react-native';
+import { createThemedStyles } from '../state/ThemeProvider';
 
-import { colors } from '../theme';
-
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((colors) => ({
   section: {
     gap: 12,
   },
@@ -26,11 +24,11 @@ export const styles = StyleSheet.create({
   },
   groupSelected: {
     backgroundColor: colors.surface,
-    borderColor: colors.accent,
+    borderColor: colors.accentInk,
   },
   groupName: {
     color: colors.text,
     fontSize: 15,
     fontWeight: '700',
   },
-});
+}));

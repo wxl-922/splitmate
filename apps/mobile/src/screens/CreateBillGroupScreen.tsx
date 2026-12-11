@@ -10,9 +10,9 @@ import { ScreenScaffold } from '../components/ScreenScaffold';
 import { SectionHeader } from '../components/SectionHeader';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { useColors } from '../state/ThemeProvider';
 import type { Person, SavedGroupSummary } from '../types';
-import { styles } from './CreateBillGroupScreen.styles';
+import { useStyles } from './CreateBillGroupScreen.styles';
 
 type CreateBillGroupScreenProps = StackScreenProps<RootStackParamList, 'CreateBillGroup'>;
 
@@ -21,6 +21,8 @@ function normalizeName(person: Person) {
 }
 
 export function CreateBillGroupScreen({ navigation }: CreateBillGroupScreenProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const [name, setName] = useState('');
   const [members, setMembers] = useState<Person[]>([]);
   const { savedGroups, createGroupWithMembers, copy } = useSplitmate();

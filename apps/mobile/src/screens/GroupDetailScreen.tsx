@@ -14,9 +14,10 @@ import { formatShortDate } from '../lib/date';
 import { centsToInput, formatCents, formatSignedCents } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors, NARROW_WIDTH } from '../theme';
+import { useColors } from '../state/ThemeProvider';
+import { NARROW_WIDTH } from '../theme';
 import type { MemberBalance, SettlementTransfer } from '../types';
-import { styles } from './GroupDetailScreen.styles';
+import { useStyles } from './GroupDetailScreen.styles';
 
 type GroupDetailScreenProps = StackScreenProps<RootStackParamList, 'GroupDetail'>;
 
@@ -34,6 +35,8 @@ function collapse<T>(items: T[], limit: number, isExpanded: boolean) {
 }
 
 export function GroupDetailScreen({ navigation, route }: GroupDetailScreenProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const { groupDetail, loadGroup, openBillDraft, language, copy } = useSplitmate();
   const [showAllBalances, setShowAllBalances] = useState(false);
   const [showAllTransfers, setShowAllTransfers] = useState(false);

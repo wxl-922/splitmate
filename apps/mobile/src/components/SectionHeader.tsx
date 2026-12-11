@@ -1,6 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
 
 type SectionHeaderProps = {
   title: string;
@@ -8,6 +8,8 @@ type SectionHeaderProps = {
 };
 
 export function SectionHeader({ title, value }: SectionHeaderProps) {
+  const styles = useStyles();
+
   return (
     <View style={styles.row}>
       <Text accessibilityRole="header" style={styles.title}>
@@ -18,7 +20,7 @@ export function SectionHeader({ title, value }: SectionHeaderProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   row: {
     alignItems: 'baseline',
     flexDirection: 'row',
@@ -36,4 +38,4 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     fontWeight: '700',
   },
-});
+}));

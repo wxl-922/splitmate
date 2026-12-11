@@ -1,10 +1,8 @@
-import { StyleSheet } from 'react-native';
-
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
 
 export const SLOT_SIZE = 76;
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((colors) => ({
   form: {
     backgroundColor: colors.surface,
     borderRadius: 22,
@@ -30,7 +28,7 @@ export const styles = StyleSheet.create({
     padding: 3,
   },
   slotRingActive: {
-    borderColor: colors.accent,
+    borderColor: colors.accentInk,
   },
   emptySlot: {
     alignItems: 'center',
@@ -79,7 +77,7 @@ export const styles = StyleSheet.create({
     padding: 2,
   },
   choiceRingSelected: {
-    borderColor: colors.accent,
+    borderColor: colors.accentInk,
   },
   choiceDisabled: {
     opacity: 0.35,
@@ -154,4 +152,4 @@ export const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-});
+}));

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
-import { colors } from '../theme';
+import { useColors } from '../state/ThemeProvider';
 import type { SettlementTransfer } from '../types';
 import { MemberAvatar } from './MemberAvatar';
 
@@ -14,6 +14,7 @@ type TransferPartiesProps = {
 
 /** Sender and receiver avatars with an arrow between them. */
 export function TransferParties({ transfer }: TransferPartiesProps) {
+  const colors = useColors();
   return (
     <View style={styles.row}>
       <MemberAvatar avatar={transfer.fromMemberAvatar} name={transfer.fromMemberName} size={26} />

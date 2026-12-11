@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { KEYPAD_KEYS, type KeypadKey } from '../lib/keypad';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
 
 type AmountKeypadProps = {
   keyHeight: number;
@@ -13,6 +13,8 @@ type AmountKeypadProps = {
 const ROWS = [0, 3, 6, 9].map((start) => KEYPAD_KEYS.slice(start, start + 3));
 
 export function AmountKeypad({ keyHeight, onKeyPress }: AmountKeypadProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const { copy } = useSplitmate();
 
   return (
@@ -44,7 +46,7 @@ export function AmountKeypad({ keyHeight, onKeyPress }: AmountKeypadProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   keypad: {
     gap: 8,
   },
@@ -67,4 +69,4 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '600',
   },
-});
+}));

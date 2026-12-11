@@ -3,10 +3,11 @@ import { Keyboard, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 
 import { type DialogButton, type DialogContent, subscribeToDialogs } from '../lib/dialog';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
 
 /** Renders whatever `showDialog` asks for. Mounted once, at the root of the app. */
 export function DialogHost() {
+  const styles = useStyles();
   const { copy } = useSplitmate();
   const [content, setContent] = useState<DialogContent | null>(null);
   // Separate from the content, which has to stay rendered while the dialog fades out.
@@ -86,7 +87,7 @@ export function DialogHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   backdrop: {
     alignItems: 'center',
     backgroundColor: colors.backdrop,
@@ -153,4 +154,4 @@ const styles = StyleSheet.create({
   destructiveLabel: {
     color: colors.danger,
   },
-});
+}));

@@ -10,12 +10,14 @@ import { ScreenScaffold } from '../components/ScreenScaffold';
 import { SearchField } from '../components/SearchField';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
-import { styles } from './SavedGroupsScreen.styles';
+import { useColors } from '../state/ThemeProvider';
+import { useStyles } from './SavedGroupsScreen.styles';
 
 type SavedGroupsScreenProps = StackScreenProps<RootStackParamList, 'SavedGroups'>;
 
 export function SavedGroupsScreen({ navigation }: SavedGroupsScreenProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { savedGroups, refreshSavedGroups, copy } = useSplitmate();

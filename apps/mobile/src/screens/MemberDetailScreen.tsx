@@ -12,12 +12,14 @@ import { buildMemberBillActivity } from '../lib/memberActivity';
 import { centsToInput, formatCents, formatSignedCents } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
-import { styles } from './MemberDetailScreen.styles';
+import { useColors } from '../state/ThemeProvider';
+import { useStyles } from './MemberDetailScreen.styles';
 
 type MemberDetailScreenProps = StackScreenProps<RootStackParamList, 'MemberDetail'>;
 
 export function MemberDetailScreen({ navigation, route }: MemberDetailScreenProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const { groupDetail, loadGroup, openBillDraft, copy } = useSplitmate();
   const { groupId, memberId } = route.params;
 

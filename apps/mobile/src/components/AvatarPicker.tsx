@@ -1,9 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { AVATAR_COLORS, AVATAR_OPTIONS, type AvatarColor } from '../constants';
 import { createLetterAvatar } from '../lib/avatar';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
 import { MemberAvatar } from './MemberAvatar';
 
 type AvatarPickerProps = {
@@ -16,6 +16,7 @@ type AvatarPickerProps = {
 const COLOR_NAMES = Object.keys(AVATAR_COLORS) as AvatarColor[];
 
 export function AvatarPicker({ name, value, onChange }: AvatarPickerProps) {
+  const styles = useStyles();
   const { copy } = useSplitmate();
 
   function renderOption(avatar: string, label: string) {
@@ -49,7 +50,7 @@ export function AvatarPicker({ name, value, onChange }: AvatarPickerProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   row: {
     flexDirection: 'row',
   },
@@ -66,6 +67,6 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   ringSelected: {
-    borderColor: colors.accent,
+    borderColor: colors.accentInk,
   },
-});
+}));

@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
 
 type BillActionBarProps = {
   onCreateManually: () => void;
@@ -9,6 +9,7 @@ type BillActionBarProps = {
 };
 
 export function BillActionBar({ onCreateManually, onCreateWithAi }: BillActionBarProps) {
+  const styles = useStyles();
   const { copy } = useSplitmate();
 
   return (
@@ -31,7 +32,7 @@ export function BillActionBar({ onCreateManually, onCreateWithAi }: BillActionBa
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   bar: {
     flexDirection: 'row',
     gap: 10,
@@ -62,4 +63,4 @@ const styles = StyleSheet.create({
   primaryLabel: {
     color: colors.onAccent,
   },
-});
+}));

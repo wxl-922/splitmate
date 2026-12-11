@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DEFAULT_AVATAR } from '../lib/avatar';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
 import type { Person } from '../types';
 import { AvatarPicker } from './AvatarPicker';
 import { HeaderIconButton } from './HeaderIconButton';
@@ -34,6 +34,8 @@ export function MemberSheet({
   removalBlocker,
   onClose,
 }: MemberSheetProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const { copy } = useSplitmate();
   const insets = useSafeAreaInsets();
   const inputRef = useRef<TextInput | null>(null);
@@ -169,7 +171,7 @@ export function MemberSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   backdrop: {
     backgroundColor: colors.backdrop,
     flex: 1,
@@ -266,4 +268,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
   },
-});
+}));

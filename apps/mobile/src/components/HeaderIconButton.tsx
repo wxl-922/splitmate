@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 
-import { colors } from '../theme';
+import { createThemedStyles, useColors } from '../state/ThemeProvider';
 
 type HeaderIconButtonProps = {
   icon: ComponentProps<typeof Ionicons>['name'];
@@ -12,6 +12,9 @@ type HeaderIconButtonProps = {
 };
 
 export function HeaderIconButton({ icon, label, onPress, accent = false }: HeaderIconButtonProps) {
+  const colors = useColors();
+  const styles = useStyles();
+
   return (
     <Pressable
       accessibilityLabel={label}
@@ -28,7 +31,7 @@ export function HeaderIconButton({ icon, label, onPress, accent = false }: Heade
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   button: {
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -43,4 +46,4 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.7,
   },
-});
+}));

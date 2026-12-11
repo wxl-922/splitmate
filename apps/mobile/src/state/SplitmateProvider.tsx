@@ -36,7 +36,7 @@ import type {
   SavedGroupSummary,
 } from '../types';
 import { sumIncluded } from '../utils/display';
-import { sharedStyles as styles } from '../styles/sharedStyles';
+import { useSharedStyles } from '../styles/sharedStyles';
 
 type AllocationSectionName = 'payments' | 'shares';
 
@@ -137,6 +137,7 @@ function validateDraft(draft: BillDraft, copy: AppCopy) {
 }
 
 export function SplitmateProvider({ children }: { children: ReactNode }) {
+  const styles = useSharedStyles();
   const [isReady, setIsReady] = useState(false);
   const [language, setLanguage] = useState<AppLanguage>('zh');
   const [groups, setGroups] = useState<GroupSummary[]>([]);

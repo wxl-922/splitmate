@@ -14,14 +14,16 @@ import { showDialog } from '../lib/dialog';
 import { formatCents, parseAmountInput, sanitizeAmountInput } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { colors } from '../theme';
-import { SLOT_SIZE, styles } from './TransfersScreen.styles';
+import { useColors } from '../state/ThemeProvider';
+import { SLOT_SIZE, useStyles } from './TransfersScreen.styles';
 
 type TransfersScreenProps = StackScreenProps<RootStackParamList, 'Transfers'>;
 
 type Slot = 'from' | 'to';
 
 export function TransfersScreen({ route }: TransfersScreenProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const { groupDetail, language, loadGroup, recordTransfer, confirmDeleteTransfer, copy } =
     useSplitmate();
   const { groupId } = route.params;

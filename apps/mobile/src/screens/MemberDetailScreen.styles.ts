@@ -1,8 +1,6 @@
-import { StyleSheet } from 'react-native';
+import { createThemedStyles } from '../state/ThemeProvider';
 
-import { colors } from '../theme';
-
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((colors) => ({
   hero: {
     alignItems: 'center',
     gap: 4,
@@ -65,4 +63,4 @@ export const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     fontWeight: '800',
   },
-});
+}));

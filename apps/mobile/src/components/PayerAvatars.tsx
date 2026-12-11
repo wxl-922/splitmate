@@ -1,7 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { summarizePayers } from '../lib/payers';
-import { colors } from '../theme';
+import { createThemedStyles } from '../state/ThemeProvider';
 import type { BillDetails } from '../types';
 import { MemberAvatar } from './MemberAvatar';
 
@@ -10,6 +10,7 @@ type PayerAvatarsProps = {
 };
 
 export function PayerAvatars({ bill }: PayerAvatarsProps) {
+  const styles = useStyles();
   const { visiblePayers, hiddenCount } = summarizePayers(bill);
 
   return (
@@ -27,7 +28,7 @@ export function PayerAvatars({ bill }: PayerAvatarsProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   row: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -39,4 +40,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginLeft: 2,
   },
-});
+}));

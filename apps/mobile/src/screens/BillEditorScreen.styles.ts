@@ -1,8 +1,6 @@
-import { StyleSheet } from 'react-native';
+import { createThemedStyles } from '../state/ThemeProvider';
 
-import { colors } from '../theme';
-
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((colors) => ({
   screen: {
     backgroundColor: colors.background,
     flex: 1,
@@ -77,7 +75,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   noteWarning: {
-    color: colors.accent,
+    color: colors.accentInk,
   },
   noteAction: {
     justifyContent: 'center',
@@ -92,7 +90,7 @@ export const styles = StyleSheet.create({
     color: colors.text,
   },
   noteActionAccent: {
-    color: colors.accent,
+    color: colors.accentInk,
   },
   footer: {
     gap: 8,
@@ -109,4 +107,4 @@ export const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '900',
   },
-});
+}));
