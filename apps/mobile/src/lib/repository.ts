@@ -1,5 +1,4 @@
 import { getDatabase } from './database';
-import { formatDateParts } from './date';
 import { createId } from './id';
 import { centsToInput } from './money';
 import { rebalanceAllocations, resetAllocationsEven } from './split';
@@ -14,6 +13,7 @@ import type {
   GroupDetail,
   GroupSummary,
   Member,
+  MemberBalance,
   SavedGroup,
   SavedGroupDetail,
   SavedGroupMember,
@@ -63,12 +63,17 @@ type AllocationRow = {
   member_avatar: string;
 };
 
+type MemberNetRow = {
+  group_id: string;
+  member_id: string;
+  net_cents: number;
+};
+
 type SavedGroupRow = {
   id: string;
   name: string;
   created_at: number;
   updated_at: number;
-  member_count: number | null;
 };
 
 type SavedGroupMemberRow = {
@@ -118,12 +123,13 @@ function mapGroup(row: GroupRow): Group {
   };
 }
 
-function mapGroupSummary(row: GroupRow): GroupSummary {
+function mapGroupSummary(row: GroupRow, pendingTransferCount: number): GroupSummary {
   return {
     ...mapGroup(row),
     memberCount: row.member_count ?? 0,
     billCount: row.bill_count ?? 0,
     totalCents: row.total_cents ?? 0,
+    pendingTransferCount,
   };
 }
 
@@ -190,13 +196,6 @@ function mapSavedGroup(row: SavedGroupRow): SavedGroup {
   };
 }
 
-function mapSavedGroupSummary(row: SavedGroupRow): SavedGroupSummary {
-  return {
-    ...mapSavedGroup(row),
-    memberCount: row.member_count ?? 0,
-  };
-}
-
 function mapSavedGroupMember(row: SavedGroupMemberRow): SavedGroupMember {
   return {
     id: row.id,
@@ -255,8 +254,51 @@ function normalizeStoredAllocations(rows: RawAllocationRow[], totalCents: number
   }));
 }
 
+function countPendingTransfersByGroup() {
+  const rows = getDatabase().getAllSync<MemberNetRow>(`
+    SELECT
+      members.group_id,
+      members.id AS member_id,
+      COALESCE((
+        SELECT SUM(amount_cents) FROM bill_payments
+        WHERE member_id = members.id AND included = 1
+      ), 0)
+      - COALESCE((
+        SELECT SUM(amount_cents) FROM bill_shares
+        WHERE member_id = members.id AND included = 1
+      ), 0)
+      + COALESCE((
+        SELECT SUM(amount_cents) FROM transfers WHERE from_member_id = members.id
+      ), 0)
+      - COALESCE((
+        SELECT SUM(amount_cents) FROM transfers WHERE to_member_id = members.id
+      ), 0) AS net_cents
+    FROM members
+    ORDER BY members.sort_order ASC, members.created_at ASC
+  `);
+  const balancesByGroup = new Map<string, MemberBalance[]>();
+
+  for (const row of rows) {
+    const balances = balancesByGroup.get(row.group_id) ?? [];
+    balances.push({
+      memberId: row.member_id,
+      memberName: '',
+      memberAvatar: '',
+      paidCents: 0,
+      owedCents: 0,
+      netCents: row.net_cents,
+    });
+    balancesByGroup.set(row.group_id, balances);
+  }
+
+  return new Map(
+    [...balancesByGroup].map(([groupId, balances]) => [groupId, minimizeTransfers(balances).length])
+  );
+}
+
 export function listGroups() {
   const database = getDatabase();
+  const pendingTransferCounts = countPendingTransfersByGroup();
 
   return database.getAllSync<GroupRow>(
     `
@@ -286,7 +328,7 @@ export function listGroups() {
       ) AS bill_totals ON bill_totals.group_id = groups.id
       ORDER BY groups.updated_at DESC
     `
-  ).map(mapGroupSummary);
+  ).map((row) => mapGroupSummary(row, pendingTransferCounts.get(row.id) ?? 0));
 }
 
 export function createGroup(name: string) {
@@ -311,21 +353,33 @@ export function createGroup(name: string) {
 }
 
 export function listSavedGroups() {
-  return getDatabase()
-    .getAllSync<SavedGroupRow>(`
-      SELECT
-        saved_groups.id,
-        saved_groups.name,
-        saved_groups.created_at,
-        saved_groups.updated_at,
-        COUNT(saved_group_members.id) AS member_count
-      FROM saved_groups
-      LEFT JOIN saved_group_members
-        ON saved_group_members.saved_group_id = saved_groups.id
-      GROUP BY saved_groups.id
-      ORDER BY saved_groups.updated_at DESC
+  const database = getDatabase();
+  const membersByGroup = new Map<string, SavedGroupMember[]>();
+  const members = database
+    .getAllSync<SavedGroupMemberRow>(`
+      SELECT id, saved_group_id, name, avatar, sort_order, created_at, updated_at
+      FROM saved_group_members
+      ORDER BY sort_order ASC, created_at ASC
     `)
-    .map(mapSavedGroupSummary);
+    .map(mapSavedGroupMember);
+
+  for (const member of members) {
+    membersByGroup.set(member.savedGroupId, [
+      ...(membersByGroup.get(member.savedGroupId) ?? []),
+      member,
+    ]);
+  }
+
+  return database
+    .getAllSync<SavedGroupRow>(`
+      SELECT id, name, created_at, updated_at
+      FROM saved_groups
+      ORDER BY updated_at DESC
+    `)
+    .map<SavedGroupSummary>((row) => ({
+      ...mapSavedGroup(row),
+      members: membersByGroup.get(row.id) ?? [],
+    }));
 }
 
 export function createSavedGroup(name: string) {
@@ -370,7 +424,7 @@ export function getSavedGroupDetail(savedGroupId: string) {
   const database = getDatabase();
   const groupRow = database.getFirstSync<SavedGroupRow>(
     `
-      SELECT id, name, created_at, updated_at, 0 AS member_count
+      SELECT id, name, created_at, updated_at
       FROM saved_groups
       WHERE id = ?
     `,
@@ -499,37 +553,6 @@ export function removeSavedGroupMember(memberId: string, savedGroupId: string) {
     );
     database.runSync(`UPDATE saved_groups SET updated_at = ? WHERE id = ?`, [Date.now(), savedGroupId]);
   });
-}
-
-export function copySavedGroupMembersToGroup(groupId: string, savedGroupId: string) {
-  const database = getDatabase();
-  const now = Date.now();
-  const savedMembers = database.getAllSync<SavedGroupMemberRow>(
-    `
-      SELECT id, saved_group_id, name, avatar, sort_order, created_at, updated_at
-      FROM saved_group_members
-      WHERE saved_group_id = ?
-      ORDER BY sort_order ASC, created_at ASC
-    `,
-    [savedGroupId]
-  );
-
-  database.withTransactionSync(() => {
-    for (const member of savedMembers) {
-      database.runSync(
-        `
-          INSERT INTO members
-            (id, group_id, name, avatar, sort_order, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
-        `,
-        [createId('member'), groupId, member.name, member.avatar, member.sort_order, now, now]
-      );
-    }
-
-    database.runSync(`UPDATE groups SET updated_at = ? WHERE id = ?`, [now, groupId]);
-  });
-
-  return savedMembers.length;
 }
 
 export function updateGroup(groupId: string, name: string) {
@@ -885,7 +908,6 @@ export function buildBillDraft(groupId: string, billId?: string) {
   if (!billId) {
     const totalCents = 0;
     const billDate = Date.now();
-    const billDateParts = formatDateParts(billDate);
     const baseEntries = members.map<EditableAllocation>((member) => ({
       memberId: member.id,
       memberName: member.name,
@@ -903,9 +925,6 @@ export function buildBillDraft(groupId: string, billId?: string) {
       totalCents,
       totalInput: '',
       billDate,
-      billYearInput: billDateParts.year,
-      billMonthInput: billDateParts.month,
-      billDayInput: billDateParts.day,
       payments: resetAllocationsEven(baseEntries, totalCents),
       shares: resetAllocationsEven(baseEntries, totalCents),
     } satisfies BillDraft;
@@ -968,7 +987,6 @@ export function buildBillDraft(groupId: string, billId?: string) {
     .map(mapAllocation);
 
   const billDate = billRow.bill_date ?? billRow.created_at;
-  const billDateParts = formatDateParts(billDate);
 
   return {
     billId: billRow.id,
@@ -977,9 +995,6 @@ export function buildBillDraft(groupId: string, billId?: string) {
     totalCents: billRow.total_cents,
     totalInput: centsToInput(billRow.total_cents),
     billDate,
-    billYearInput: billDateParts.year,
-    billMonthInput: billDateParts.month,
-    billDayInput: billDateParts.day,
     payments: buildEditableAllocations(members, payments),
     shares: buildEditableAllocations(members, shares),
   } satisfies BillDraft;

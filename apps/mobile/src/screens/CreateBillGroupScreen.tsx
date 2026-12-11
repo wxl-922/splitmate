@@ -1,244 +1,108 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import type { StackScreenProps } from '@react-navigation/stack';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { DraftMembersEditor } from '../components/DraftMembersEditor';
-import type { DraftMember } from '../components/DraftMembersEditor';
+import { AvatarStack } from '../components/AvatarStack';
+import { DraftPeopleEditor } from '../components/DraftPeopleEditor';
+import { NameField } from '../components/NameField';
+import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenScaffold } from '../components/ScreenScaffold';
-import { createMember } from '../lib/repository';
+import { SectionHeader } from '../components/SectionHeader';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { sharedStyles as styles } from '../styles/sharedStyles';
+import { colors } from '../theme';
+import type { Person, SavedGroupSummary } from '../types';
+import { styles } from './CreateBillGroupScreen.styles';
 
 type CreateBillGroupScreenProps = StackScreenProps<RootStackParamList, 'CreateBillGroup'>;
 
-type MemberSource =
-  | { kind: 'manual' }
-  | { kind: 'saved'; savedGroupId: string };
+function normalizeName(person: Person) {
+  return person.name.trim().toLocaleLowerCase();
+}
 
 export function CreateBillGroupScreen({ navigation }: CreateBillGroupScreenProps) {
-  const [memberSource, setMemberSource] = useState<MemberSource | null>(null);
-  const [isSourceOpen, setIsSourceOpen] = useState(false);
-  const [sourceSearchQuery, setSourceSearchQuery] = useState('');
-  const [manualMembers, setManualMembers] = useState<DraftMember[]>([]);
-  const {
-    savedGroups,
-    newGroupName,
-    setNewGroupName,
-    createGroupFromInput,
-    refreshGroups,
-    copy,
-  } = useSplitmate();
+  const [name, setName] = useState('');
+  const [members, setMembers] = useState<Person[]>([]);
+  const { savedGroups, createGroupWithMembers, copy } = useSplitmate();
+  const savedGroupsWithMembers = savedGroups.filter((group) => group.members.length > 0);
+  const memberNames = new Set(members.map(normalizeName));
 
-  useEffect(() => {
-    return () => setNewGroupName('');
-  }, []);
-
-  const selectedSavedGroup =
-    memberSource?.kind === 'saved'
-      ? savedGroups.find((group) => group.id === memberSource.savedGroupId)
-      : undefined;
-  const filteredSavedGroups = useMemo(() => {
-    const normalizedQuery = sourceSearchQuery.trim().toLocaleLowerCase();
-
-    if (!normalizedQuery) {
-      return savedGroups;
-    }
-
-    return savedGroups.filter((group) =>
-      group.name.toLocaleLowerCase().includes(normalizedQuery)
-    );
-  }, [savedGroups, sourceSearchQuery]);
-
-  function selectMemberSource(source: MemberSource) {
-    setMemberSource(source);
-    setIsSourceOpen(false);
-    setSourceSearchQuery('');
+  function isGroupAdded(group: SavedGroupSummary) {
+    return group.members.every((member) => memberNames.has(normalizeName(member)));
   }
 
-  const handleCreateGroup = useCallback(() => {
-    if (!newGroupName.trim()) {
-      Alert.alert(copy.alertGroupNameNeededTitle, copy.alertGroupNameCreateBody);
+  function handleToggleGroup(group: SavedGroupSummary) {
+    if (isGroupAdded(group)) {
+      const namesToRemove = new Set(group.members.map(normalizeName));
+      setMembers(members.filter((member) => !namesToRemove.has(normalizeName(member))));
       return;
     }
 
-    if (!memberSource) {
-      Alert.alert(copy.alertMemberSourceNeededTitle, copy.alertMemberSourceNeededBody);
-      return;
+    const newMembers = group.members
+      .filter((member) => !memberNames.has(normalizeName(member)))
+      .map(({ id, name: memberName, avatar }) => ({ id, name: memberName, avatar }));
+    setMembers([...members, ...newMembers]);
+  }
+
+  function handleCreate() {
+    const groupId = createGroupWithMembers(name, members);
+
+    if (groupId) {
+      navigation.replace('GroupDetail', { groupId });
     }
-
-    const group = createGroupFromInput(
-      memberSource.kind === 'saved' ? memberSource.savedGroupId : undefined
-    );
-
-    if (group) {
-      if (memberSource.kind === 'manual') {
-        for (const member of manualMembers) {
-          createMember(group.id, member.name, member.avatar);
-        }
-        refreshGroups();
-      }
-
-      navigation.replace('GroupDetail', { groupId: group.id });
-    }
-  }, [
-    copy,
-    createGroupFromInput,
-    manualMembers,
-    memberSource,
-    navigation,
-    newGroupName,
-    refreshGroups,
-  ]);
-
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <Pressable onPress={handleCreateGroup} style={styles.headerDoneButton}>
-          <Text style={styles.headerDoneButtonLabel}>{copy.done}</Text>
-        </Pressable>
-      ),
-    });
-  }, [copy.done, handleCreateGroup, navigation]);
+  }
 
   return (
-    <ScreenScaffold>
-      <View style={styles.formSection}>
-        <View style={styles.creationSectionHeader}>
-          <View style={styles.creationStepBadge}>
-            <Text style={styles.creationStepBadgeLabel}>1</Text>
-          </View>
-          <Text style={styles.formSectionTitle}>{copy.nameStepTitle}</Text>
+    <ScreenScaffold
+      footer={<PrimaryButton label={copy.createGroup} onPress={handleCreate} />}
+      footerFollowsKeyboard
+    >
+      <NameField
+        autoFocus
+        onChangeText={setName}
+        placeholder={copy.groupNamePlaceholder}
+        value={name}
+      />
+
+      {savedGroupsWithMembers.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title={copy.addFromGroup} />
+          <ScrollView
+            contentContainerStyle={styles.groupList}
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            style={styles.groupScroller}
+          >
+            {savedGroupsWithMembers.map((group) => {
+              const isAdded = isGroupAdded(group);
+
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isAdded }}
+                  key={group.id}
+                  onPress={() => handleToggleGroup(group)}
+                  style={[styles.group, isAdded ? styles.groupSelected : null]}
+                >
+                  <Text numberOfLines={1} style={styles.groupName}>
+                    {group.name}
+                  </Text>
+                  <AvatarStack
+                    background={isAdded ? colors.surface : colors.background}
+                    maxVisible={4}
+                    people={group.members}
+                    size={28}
+                  />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
-        <Text style={styles.creationFieldLabel}>{copy.groupNamePlaceholder}</Text>
-        <TextInput
-          autoFocus
-          onChangeText={setNewGroupName}
-          placeholder={copy.groupNamePlaceholder}
-          placeholderTextColor="#8a8a8a"
-          style={styles.textInput}
-          value={newGroupName}
-        />
-      </View>
+      ) : null}
 
-      <View style={styles.formSection}>
-        <View style={styles.creationSectionHeader}>
-          <View style={styles.creationStepBadge}>
-            <Text style={styles.creationStepBadgeLabel}>2</Text>
-          </View>
-          <Text style={styles.formSectionTitle}>{copy.membersStepTitle}</Text>
-        </View>
-
-        <Text style={styles.creationFieldLabel}>{copy.memberSourceLabel}</Text>
-        <Pressable
-          onPress={() => setIsSourceOpen((current) => !current)}
-          style={[
-            styles.sourceSelectButton,
-            isSourceOpen ? styles.sourceSelectButtonOpen : null,
-          ]}
-        >
-          <View style={styles.sourceOptionIcon}>
-            <Ionicons
-              color="#333333"
-              name={memberSource?.kind === 'manual' ? 'person-add-outline' : 'people-outline'}
-              size={18}
-            />
-          </View>
-          <View style={styles.sourceSelectCopy}>
-            <Text
-              style={[
-                styles.sourceSelectLabel,
-                memberSource ? null : styles.sourceSelectPlaceholder,
-              ]}
-            >
-              {memberSource?.kind === 'manual'
-                ? copy.addMembersManually
-                : selectedSavedGroup?.name ?? copy.memberSourcePlaceholder}
-            </Text>
-            {memberSource?.kind === 'manual' ? (
-              <Text style={styles.sourceSelectMeta}>{copy.manualMemberSourceMeta}</Text>
-            ) : selectedSavedGroup ? (
-              <Text style={styles.sourceSelectMeta}>
-                {copy.copiedMemberSourceMeta(selectedSavedGroup.memberCount)}
-              </Text>
-            ) : null}
-          </View>
-          <Ionicons
-            color="#333333"
-            name={isSourceOpen ? 'chevron-up' : 'chevron-down'}
-            size={20}
-          />
-        </Pressable>
-
-        {isSourceOpen ? (
-          <View style={styles.sourceDropdown}>
-            <TextInput
-              onChangeText={setSourceSearchQuery}
-              placeholder={copy.searchMemberSourcePlaceholder}
-              placeholderTextColor="#8a8a8a"
-              style={styles.sourceDropdownSearch}
-              value={sourceSearchQuery}
-            />
-            <Pressable
-              onPress={() => selectMemberSource({ kind: 'manual' })}
-              style={[
-                styles.sourceOption,
-                memberSource?.kind === 'manual' ? styles.sourceOptionSelected : null,
-              ]}
-            >
-              <View style={styles.sourceOptionIcon}>
-                <Ionicons color="#333333" name="person-add-outline" size={18} />
-              </View>
-              <View style={styles.sourceOptionCopy}>
-                <Text style={styles.sourceOptionTitle}>{copy.addMembersManually}</Text>
-                <Text style={styles.sourceOptionMeta}>{copy.manualMemberSourceMeta}</Text>
-              </View>
-              {memberSource?.kind === 'manual' ? (
-                <Text style={styles.sourceOptionCheck}>✓</Text>
-              ) : null}
-            </Pressable>
-
-            {filteredSavedGroups.length === 0 ? (
-              <Text style={styles.sourceDropdownEmpty}>{copy.noMatchingMemberSources}</Text>
-            ) : (
-              filteredSavedGroups.map((group) => {
-                const isSelected =
-                  memberSource?.kind === 'saved' && memberSource.savedGroupId === group.id;
-
-                return (
-                  <Pressable
-                    key={group.id}
-                    onPress={() =>
-                      selectMemberSource({ kind: 'saved', savedGroupId: group.id })
-                    }
-                    style={[styles.sourceOption, isSelected ? styles.sourceOptionSelected : null]}
-                  >
-                    <View style={styles.sourceOptionIcon}>
-                      <Ionicons color="#333333" name="people-outline" size={18} />
-                    </View>
-                    <View style={styles.sourceOptionCopy}>
-                      <Text style={styles.sourceOptionTitle}>{group.name}</Text>
-                      <Text style={styles.sourceOptionMeta}>
-                        {copy.copiedMemberSourceMeta(group.memberCount)}
-                      </Text>
-                    </View>
-                    {isSelected ? <Text style={styles.sourceOptionCheck}>✓</Text> : null}
-                  </Pressable>
-                );
-              })
-            )}
-          </View>
-        ) : null}
-
-        {memberSource?.kind === 'manual' ? (
-          <DraftMembersEditor
-            copy={copy}
-            members={manualMembers}
-            onChange={setManualMembers}
-          />
-        ) : null}
-      </View>
+      <SectionHeader title={`${members.length} ${copy.membersUnit(members.length)}`} />
+      <DraftPeopleEditor onChange={setMembers} people={members} />
     </ScreenScaffold>
   );
 }

@@ -9,6 +9,14 @@ export type GroupSummary = Group & {
   memberCount: number;
   billCount: number;
   totalCents: number;
+  pendingTransferCount: number;
+};
+
+/** What every kind of member has in common. */
+export type Person = {
+  id: string;
+  name: string;
+  avatar: string;
 };
 
 export type Member = {
@@ -69,9 +77,6 @@ export type BillDraft = {
   totalCents: number;
   totalInput: string;
   billDate: number;
-  billYearInput: string;
-  billMonthInput: string;
-  billDayInput: string;
   payments: EditableAllocation[];
   shares: EditableAllocation[];
 };
@@ -126,7 +131,7 @@ export type SavedGroup = {
 };
 
 export type SavedGroupSummary = SavedGroup & {
-  memberCount: number;
+  members: SavedGroupMember[];
 };
 
 export type SavedGroupMember = {

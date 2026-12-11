@@ -1,9 +1,11 @@
 import type { StackHeaderProps } from '@react-navigation/stack';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { sharedStyles as styles } from '../styles/sharedStyles';
 import { useSplitmate } from '../state/SplitmateProvider';
+import { colors } from '../theme';
+import { HeaderIconButton } from './HeaderIconButton';
 
 function getTitle(
   routeName: string,
@@ -14,12 +16,9 @@ function getTitle(
   membersLabel: string,
   billsLabel: string,
   aiBillCreationTitle: string,
-  newBillLabel: string,
   newBillGroupLabel: string,
   newSavedGroupLabel: string,
   groupName?: string,
-  persistedBillName?: string,
-  billId?: string,
   savedGroupName?: string
 ) {
   if (routeName === 'Groups') {
@@ -47,7 +46,7 @@ function getTitle(
   }
 
   if (routeName === 'Members') {
-    return groupName ?? membersLabel;
+    return membersLabel;
   }
 
   if (routeName === 'MemberDetail') {
@@ -55,7 +54,7 @@ function getTitle(
   }
 
   if (routeName === 'Bills') {
-    return groupName ?? billsLabel;
+    return billsLabel;
   }
 
   if (routeName === 'Transfers') {
@@ -66,23 +65,11 @@ function getTitle(
     return aiBillCreationTitle;
   }
 
-  if (routeName === 'BillEditor') {
-    return billId ? persistedBillName?.trim() || newBillLabel : newBillLabel;
-  }
-
   return groupName ?? appTitle;
 }
 
 export function AppHeader({ navigation, options, route }: StackHeaderProps) {
-  const { groupDetail, billDraft, copy } = useSplitmate();
-  const billEditorParams =
-    route.name === 'BillEditor' ? (route.params as { billId?: string } | undefined) : undefined;
-  const persistedBillName =
-    billEditorParams?.billId
-      ? billDraft?.billId === billEditorParams.billId
-        ? billDraft.name
-        : groupDetail?.bills.find((bill) => bill.id === billEditorParams.billId)?.name
-      : undefined;
+  const { groupDetail, copy } = useSplitmate();
   const savedGroupParams =
     route.name === 'SavedGroupDetail'
       ? (route.params as { savedGroupName?: string } | undefined)
@@ -99,13 +86,10 @@ export function AppHeader({ navigation, options, route }: StackHeaderProps) {
     copy.settingsTab,
     copy.members,
     copy.bills,
-    copy.aiBillCreationTitle,
-    copy.newBill,
+    copy.aiBillShort,
     copy.createGroup,
     copy.createSavedGroup,
     memberDetailParams?.memberName ?? groupDetail?.group.name,
-    persistedBillName,
-    billDraft?.billId,
     savedGroupParams?.savedGroupName
   );
   const title =
@@ -114,7 +98,7 @@ export function AppHeader({ navigation, options, route }: StackHeaderProps) {
       : route.name === 'SavedGroupSettings'
         ? copy.savedGroupSettings
         : route.name === 'Transfers'
-          ? copy.transferHistory
+          ? copy.transfersShort
           : defaultTitle;
   const isRootScreen =
     route.name === 'Groups' || route.name === 'SavedGroups' || route.name === 'Settings';
@@ -129,34 +113,40 @@ export function AppHeader({ navigation, options, route }: StackHeaderProps) {
     route.name === 'Groups' ? copy.createGroup : copy.createSavedGroup;
   const configuredHeaderRight = options.headerRight?.({
     canGoBack,
-    tintColor: '#111111',
+    tintColor: colors.text,
   });
 
   return (
     <SafeAreaView edges={['top']} style={styles.headerSafeArea}>
       <View style={styles.appHeader}>
-        <View style={styles.headerSide}>
-          {canGoBack ? (
-            <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
-              <Text style={styles.backButtonLabel}>{'←'}</Text>
-            </Pressable>
-          ) : null}
-        </View>
-        <Text ellipsizeMode="tail" numberOfLines={1} style={styles.headerTitle}>
+        {isRootScreen ? null : (
+          <View style={styles.headerSide}>
+            {canGoBack ? (
+              <HeaderIconButton
+                icon="chevron-back"
+                label={copy.back}
+                onPress={() => navigation.goBack()}
+              />
+            ) : null}
+          </View>
+        )}
+        <Text
+          ellipsizeMode="tail"
+          numberOfLines={1}
+          style={[styles.headerTitle, isRootScreen ? styles.headerRootTitle : null]}
+        >
           {title}
         </Text>
         <View style={[styles.headerSide, styles.headerSideRight]}>
-          {configuredHeaderRight ??
-            (createRouteName ? (
-              <Pressable
-                accessibilityLabel={createAccessibilityLabel}
-                accessibilityRole="button"
-                onPress={() => navigation.navigate(createRouteName)}
-                style={styles.headerAddButton}
-              >
-                <Text style={styles.headerAddButtonLabel}>＋</Text>
-              </Pressable>
-            ) : null)}
+          {configuredHeaderRight}
+          {createRouteName ? (
+            <HeaderIconButton
+              accent
+              icon="add"
+              label={createAccessibilityLabel}
+              onPress={() => navigation.navigate(createRouteName)}
+            />
+          ) : null}
         </View>
       </View>
     </SafeAreaView>

@@ -1,7 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  DarkTheme,
+  getFocusedRouteNameFromRoute,
+  NavigationContainer,
+} from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '../components/AppHeader';
 import { AiBillCreationScreen } from '../screens/AiBillCreationScreen';
@@ -20,6 +25,7 @@ import { SavedGroupsScreen } from '../screens/SavedGroupsScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { TransfersScreen } from '../screens/TransfersScreen';
 import { useSplitmate } from '../state/SplitmateProvider';
+import { colors } from '../theme';
 import type { RootStackParamList, RootTabParamList } from './types';
 
 const BillsStack = createStackNavigator<RootStackParamList>();
@@ -27,9 +33,16 @@ const GroupsStack = createStackNavigator<RootStackParamList>();
 const SettingsStack = createStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
+const ROOT_ROUTES = ['Groups', 'SavedGroups', 'Settings'];
+
+const navigationTheme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, background: colors.background, card: colors.sunken },
+};
+
 const stackScreenOptions = {
   animation: 'slide_from_right' as const,
-  cardStyle: { backgroundColor: '#ffffff' },
+  cardStyle: { backgroundColor: colors.background },
   header: (props: Parameters<typeof AppHeader>[0]) => <AppHeader {...props} />,
 };
 
@@ -45,7 +58,11 @@ function BillsStackNavigator() {
       <BillsStack.Screen name="Bills" component={BillsScreen} />
       <BillsStack.Screen name="Transfers" component={TransfersScreen} />
       <BillsStack.Screen name="AiBillCreation" component={AiBillCreationScreen} />
-      <BillsStack.Screen name="BillEditor" component={BillEditorScreen} />
+      <BillsStack.Screen
+        name="BillEditor"
+        component={BillEditorScreen}
+        options={{ headerShown: false }}
+      />
     </BillsStack.Navigator>
   );
 }
@@ -69,23 +86,30 @@ function SettingsStackNavigator() {
   );
 }
 
+// The focused route is undefined until a tab's stack has been visited.
+function isRootRoute(routeName: string | undefined) {
+  return !routeName || ROOT_ROUTES.includes(routeName);
+}
+
 export function AppNavigator() {
   const { copy } = useSplitmate();
+  const insets = useSafeAreaInsets();
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navigationTheme}>
       <Tab.Navigator
         initialRouteName="BillsTab"
         screenOptions={({ route }) => ({
           headerShown: false,
-          tabBarActiveTintColor: '#111111',
-          tabBarInactiveTintColor: '#8a8a8a',
+          tabBarActiveTintColor: colors.accent,
+          tabBarInactiveTintColor: colors.textMuted,
           tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
           tabBarStyle: {
-            backgroundColor: '#ffffff',
-            borderTopColor: '#d4d4d4',
-            height: 64,
-            paddingBottom: 7,
+            backgroundColor: colors.sunken,
+            borderTopWidth: 0,
+            display: isRootRoute(getFocusedRouteNameFromRoute(route)) ? 'flex' : 'none',
+            height: 64 + insets.bottom,
+            paddingBottom: 7 + insets.bottom,
             paddingTop: 6,
           },
           tabBarIcon: ({ color, size }) => (

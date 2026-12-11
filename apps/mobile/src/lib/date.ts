@@ -6,16 +6,6 @@ function padDatePart(value: number) {
   return value.toString().padStart(2, '0');
 }
 
-export function formatDateParts(timestamp: number) {
-  const date = new Date(timestamp);
-
-  return {
-    year: date.getFullYear().toString(),
-    month: padDatePart(date.getMonth() + 1),
-    day: padDatePart(date.getDate()),
-  };
-}
-
 export function formatDisplayDate(timestamp: number, language: AppLanguage = 'en') {
   const date = new Date(timestamp);
 
@@ -26,24 +16,58 @@ export function formatDisplayDate(timestamp: number, language: AppLanguage = 'en
   return `${MONTH_LABELS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 }
 
-export function parseDateParts(yearInput: string, monthInput: string, dayInput: string) {
-  const year = Number(yearInput);
-  const month = Number(monthInput);
-  const day = Number(dayInput);
+export function formatMonthLabel(timestamp: number, language: AppLanguage = 'en') {
+  const month = new Date(timestamp).getMonth();
 
-  if (
-    !/^\d{4}$/.test(yearInput) ||
-    !/^\d{1,2}$/.test(monthInput) ||
-    !/^\d{1,2}$/.test(dayInput)
-  ) {
-    return null;
+  return language === 'zh' ? `${month + 1}月` : MONTH_LABELS[month];
+}
+
+export function formatMonth(timestamp: number, language: AppLanguage = 'en') {
+  const year = new Date(timestamp).getFullYear();
+  const month = formatMonthLabel(timestamp, language);
+
+  return language === 'zh' ? `${year}年${month}` : `${month} ${year}`;
+}
+
+export function formatShortDateTime(timestamp: number, language: AppLanguage = 'en') {
+  const date = new Date(timestamp);
+
+  return `${formatShortDate(timestamp, language)} ${padDatePart(date.getHours())}:${padDatePart(date.getMinutes())}`;
+}
+
+export function formatShortDate(timestamp: number, language: AppLanguage = 'en') {
+  const date = new Date(timestamp);
+
+  if (language === 'zh') {
+    return `${date.getMonth() + 1}月${date.getDate()}日`;
   }
 
-  const date = new Date(year, month - 1, day, 12, 0, 0, 0);
+  return `${MONTH_LABELS[date.getMonth()]} ${date.getDate()}`;
+}
 
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
-    return null;
-  }
+/** Noon keeps a calendar day on the same date when clocks change. */
+export function toNoon(year: number, month: number, day: number) {
+  return new Date(year, month, day, 12).getTime();
+}
 
-  return date.getTime();
+export function isSameDay(left: number, right: number) {
+  return new Date(left).toDateString() === new Date(right).toDateString();
+}
+
+/** Weeks start on Sunday. */
+export function weekdayLabels(language: AppLanguage) {
+  return language === 'zh'
+    ? ['日', '一', '二', '三', '四', '五', '六']
+    : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+}
+
+/** The days of a month, after as many nulls as it takes to put day 1 under its weekday. */
+export function buildMonthGrid(year: number, month: number): (number | null)[] {
+  const leadingBlanks = new Date(year, month, 1).getDay();
+  const dayCount = new Date(year, month + 1, 0).getDate();
+
+  return [
+    ...Array.from({ length: leadingBlanks }, () => null),
+    ...Array.from({ length: dayCount }, (_, index) => index + 1),
+  ];
 }

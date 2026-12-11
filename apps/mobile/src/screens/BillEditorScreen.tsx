@@ -1,26 +1,53 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { StackScreenProps } from '@react-navigation/stack';
-import { useEffect, useRef } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AllocationSection } from '../components/AllocationSection';
-import { ScreenScaffold } from '../components/ScreenScaffold';
-import { SectionCard } from '../components/SectionCard';
+import { AmountKeypad } from '../components/AmountKeypad';
+import { CalendarModal } from '../components/CalendarModal';
+import { HeaderIconButton } from '../components/HeaderIconButton';
+import { MemberAmountGrid } from '../components/MemberAmountGrid';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { formatDisplayDate } from '../lib/date';
+import { applyKeypadKey, type KeypadKey } from '../lib/keypad';
 import { formatCents } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
+import { colors } from '../theme';
+import type { BillDraft, EditableAllocation } from '../types';
 import { sumIncluded } from '../utils/display';
 import { styles } from './BillEditorScreen.styles';
 
 type BillEditorScreenProps = StackScreenProps<RootStackParamList, 'BillEditor'>;
 
+// Keeps the total, the members and the keypad on screen together without scrolling.
+function getLayout(usableHeight: number) {
+  if (usableHeight >= 790) {
+    return { keyHeight: 56, saveHeight: 54, totalFontSize: 64, maxRows: 2 as const };
+  }
+
+  if (usableHeight >= 700) {
+    return { keyHeight: 44, saveHeight: 54, totalFontSize: 52, maxRows: 2 as const };
+  }
+
+  return { keyHeight: 40, saveHeight: 46, totalFontSize: 44, maxRows: 1 as const };
+}
+
 export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
-  const billMonthInputRef = useRef<TextInput | null>(null);
-  const billDayInputRef = useRef<TextInput | null>(null);
+  const [section, setSection] = useState<'payments' | 'shares'>('payments');
+  const [isDateOpen, setIsDateOpen] = useState(false);
+  // The first digit after picking an amount replaces it instead of extending it.
+  const [replaceOnNextKey, setReplaceOnNextKey] = useState(true);
+  const allocationsBeforeTotalEdit = useRef<Pick<BillDraft, 'payments' | 'shares'> | null>(null);
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const layout = getLayout(height - insets.top - insets.bottom);
   const {
     billDraft,
+    activeAllocationInput,
     setBillDraft,
     updateDraftTotal,
-    updateDraftDatePart,
     addAllocationMember,
     updateAllocationAmount,
     handleAllocationBlur,
@@ -29,6 +56,7 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
     resetSectionEven,
     saveCurrentBill,
     confirmDeleteBill,
+    language,
     copy,
   } = useSplitmate();
   const { groupId, memberId, memberName, returnTo } = route.params;
@@ -38,18 +66,6 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
       setBillDraft(null);
     });
   }, [navigation]);
-
-  function handleDatePartChange(part: 'year' | 'month' | 'day', value: string) {
-    const sanitized = updateDraftDatePart(part, value);
-
-    if (part === 'year' && sanitized.length === 4) {
-      billMonthInputRef.current?.focus();
-    }
-
-    if (part === 'month' && sanitized.length === 2) {
-      billDayInputRef.current?.focus();
-    }
-  }
 
   function goAfterSave() {
     const savedGroupId = saveCurrentBill();
@@ -93,114 +109,242 @@ export function BillEditorScreen({ navigation, route }: BillEditorScreenProps) {
   }
 
   if (!billDraft || billDraft.groupId !== groupId) {
-    return <ScreenScaffold />;
+    return <View style={styles.screen} />;
+  }
+
+  const draft = billDraft;
+  const entries = draft[section];
+  const includedCount = entries.filter((entry) => entry.included).length;
+  const editingEntry =
+    activeAllocationInput?.section === section
+      ? entries.find((entry) => entry.memberId === activeAllocationInput.memberId)
+      : undefined;
+  const assignedCents = sumIncluded(entries);
+  const differenceCents = draft.totalCents - assignedCents;
+
+  function startFreshInput() {
+    allocationsBeforeTotalEdit.current = null;
+    setReplaceOnNextKey(true);
+  }
+
+  function finishEditing() {
+    startFreshInput();
+
+    if (activeAllocationInput) {
+      handleAllocationBlur(activeAllocationInput.section);
+    }
+  }
+
+  function handleSelectSection(nextSection: 'payments' | 'shares') {
+    finishEditing();
+    setSection(nextSection);
+  }
+
+  function handlePressMember(entry: EditableAllocation) {
+    if (!entry.included) {
+      startFreshInput();
+      addAllocationMember(section, entry.memberId);
+      return;
+    }
+
+    finishEditing();
+
+    if (entry.memberId !== editingEntry?.memberId) {
+      handleAllocationFocus(section, entry.memberId);
+    }
+  }
+
+  function handleRemoveEditingMember() {
+    if (!editingEntry) {
+      return;
+    }
+
+    startFreshInput();
+    removeAllocationMember(section, editingEntry.memberId);
+  }
+
+  function handleResetEven() {
+    startFreshInput();
+    resetSectionEven(section);
+  }
+
+  function handleKeyPress(key: KeypadKey) {
+    setReplaceOnNextKey(false);
+
+    if (editingEntry) {
+      updateAllocationAmount(
+        section,
+        editingEntry.memberId,
+        applyKeypadKey(editingEntry.amountInput, key, replaceOnNextKey)
+      );
+      return;
+    }
+
+    allocationsBeforeTotalEdit.current ??= { payments: draft.payments, shares: draft.shares };
+    updateDraftTotal(
+      applyKeypadKey(draft.totalInput, key, replaceOnNextKey),
+      allocationsBeforeTotalEdit.current
+    );
+  }
+
+  function getNote() {
+    if (includedCount === 0) {
+      return copy.noOneSelected;
+    }
+
+    if (differenceCents > 0) {
+      return copy.amountMissing(formatCents(differenceCents));
+    }
+
+    if (differenceCents < 0) {
+      return copy.amountOver(formatCents(-differenceCents));
+    }
+
+    return editingEntry
+      ? copy.editingAmount(editingEntry.memberName)
+      : copy.amountTotal(formatCents(assignedCents));
+  }
+
+  function getSectionLabel(tab: 'payments' | 'shares', label: string) {
+    return copy.sectionPeople(label, draft[tab].filter((entry) => entry.included).length);
   }
 
   return (
-    <ScreenScaffold>
-      <SectionCard title={copy.billBasics}>
-        <View style={styles.fieldGroup}>
-          <Text style={styles.fieldHint}>{copy.nameField}</Text>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <HeaderIconButton
+          icon="chevron-back"
+          label={copy.back}
+          onPress={() => navigation.goBack()}
+        />
+        <View style={styles.headerCopy}>
           <TextInput
-            onChangeText={(value) => setBillDraft({ ...billDraft, name: value })}
+            accessibilityLabel={copy.nameField}
+            onChangeText={(value) => setBillDraft({ ...draft, name: value })}
             placeholder={copy.billNamePlaceholder}
-            placeholderTextColor="#8a8a8a"
-            style={styles.textInput}
-            value={billDraft.name}
+            placeholderTextColor={colors.textMuted}
+            returnKeyType="done"
+            style={styles.nameInput}
+            value={draft.name}
           />
-        </View>
-        <View style={styles.fieldGroup}>
-          <Text style={styles.fieldHint}>{copy.totalField}</Text>
-          <TextInput
-            keyboardType="decimal-pad"
-            onChangeText={updateDraftTotal}
-            placeholder="0.00"
-            placeholderTextColor="#8a8a8a"
-            style={styles.textInput}
-            value={billDraft.totalInput}
-          />
-        </View>
-        <View style={styles.fieldGroup}>
-          <Text style={styles.fieldHint}>{copy.dateField}</Text>
-          <View style={styles.dateInputRow}>
-            <TextInput
-              keyboardType="number-pad"
-              maxLength={4}
-              onChangeText={(value) => handleDatePartChange('year', value)}
-              placeholder="YYYY"
-              placeholderTextColor="#8a8a8a"
-              style={[styles.textInput, styles.dateYearInput]}
-              value={billDraft.billYearInput}
-            />
-            <TextInput
-              keyboardType="number-pad"
-              maxLength={2}
-              onChangeText={(value) => handleDatePartChange('month', value)}
-              placeholder="MM"
-              placeholderTextColor="#8a8a8a"
-              ref={billMonthInputRef}
-              style={[styles.textInput, styles.dateShortInput]}
-              value={billDraft.billMonthInput}
-            />
-            <TextInput
-              keyboardType="number-pad"
-              maxLength={2}
-              onChangeText={(value) => handleDatePartChange('day', value)}
-              placeholder="DD"
-              placeholderTextColor="#8a8a8a"
-              ref={billDayInputRef}
-              style={[styles.textInput, styles.dateShortInput]}
-              value={billDraft.billDayInput}
-            />
-          </View>
-        </View>
-      </SectionCard>
-
-      <AllocationSection
-        entries={billDraft.payments}
-        onAddMember={(memberId) => addAllocationMember('payments', memberId)}
-        onAmountChange={(memberId, nextValue) => updateAllocationAmount('payments', memberId, nextValue)}
-        onAmountBlur={() => handleAllocationBlur('payments')}
-        onAmountFocus={(memberId) => handleAllocationFocus('payments', memberId)}
-        onRemoveMember={(memberId) => removeAllocationMember('payments', memberId)}
-        onReset={() => resetSectionEven('payments')}
-        title={copy.whoPaid}
-        totalCents={billDraft.totalCents}
-      />
-
-      <AllocationSection
-        entries={billDraft.shares}
-        onAddMember={(memberId) => addAllocationMember('shares', memberId)}
-        onAmountChange={(memberId, nextValue) => updateAllocationAmount('shares', memberId, nextValue)}
-        onAmountBlur={() => handleAllocationBlur('shares')}
-        onAmountFocus={(memberId) => handleAllocationFocus('shares', memberId)}
-        onRemoveMember={(memberId) => removeAllocationMember('shares', memberId)}
-        onReset={() => resetSectionEven('shares')}
-        title={copy.whoShares}
-        totalCents={billDraft.totalCents}
-      />
-
-      <SectionCard title={copy.readyToSave}>
-        <View style={styles.inlineStatRow}>
-          <Text style={styles.inlineStatLabel}>{copy.paymentsTotal}</Text>
-          <Text style={styles.inlineStatValue}>{formatCents(sumIncluded(billDraft.payments))}</Text>
-        </View>
-        <View style={styles.inlineStatRow}>
-          <Text style={styles.inlineStatLabel}>{copy.sharesTotal}</Text>
-          <Text style={styles.inlineStatValue}>{formatCents(sumIncluded(billDraft.shares))}</Text>
-        </View>
-        <Pressable onPress={goAfterSave} style={styles.primaryButton}>
-          <Text style={styles.primaryButtonLabel}>{billDraft.billId ? copy.saveBill : copy.createBill}</Text>
-        </Pressable>
-        {billDraft.billId ? (
           <Pressable
-            onPress={() => confirmDeleteBill(billDraft.billId!, groupId, goAfterDelete)}
-            style={styles.dangerButton}
+            accessibilityLabel={`${copy.dateField}: ${formatDisplayDate(draft.billDate, language)}`}
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              Keyboard.dismiss();
+              setIsDateOpen(true);
+            }}
+            style={styles.dateButton}
           >
-            <Text style={styles.dangerButtonLabel}>{copy.deleteBill}</Text>
+            <Text style={styles.dateLabel}>{formatDisplayDate(draft.billDate, language)}</Text>
+            <Ionicons color={colors.textMuted} name="chevron-down" size={14} />
           </Pressable>
-        ) : null}
-      </SectionCard>
-    </ScreenScaffold>
+        </View>
+        {draft.billId ? (
+          <HeaderIconButton
+            icon="trash-outline"
+            label={copy.deleteBill}
+            onPress={() => confirmDeleteBill(draft.billId!, groupId, goAfterDelete)}
+          />
+        ) : (
+          <View style={styles.headerSpacer} />
+        )}
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.bodyContent}
+        keyboardShouldPersistTaps="handled"
+        style={styles.body}
+      >
+        <Pressable
+          accessibilityLabel={copy.editTotal}
+          accessibilityRole="button"
+          onPress={finishEditing}
+        >
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={[
+              styles.total,
+              { fontSize: layout.totalFontSize },
+              editingEntry ? styles.totalInactive : null,
+            ]}
+          >
+            ${draft.totalInput || '0'}
+          </Text>
+        </Pressable>
+
+        <SegmentedControl
+          onChange={handleSelectSection}
+          options={[
+            { key: 'payments', label: getSectionLabel('payments', copy.whoPaid) },
+            { key: 'shares', label: getSectionLabel('shares', copy.whoShares) },
+          ]}
+          value={section}
+        />
+
+        <MemberAmountGrid
+          editingMemberId={editingEntry?.memberId}
+          entries={entries}
+          maxRows={layout.maxRows}
+          onPressMember={handlePressMember}
+        />
+      </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
+        <View style={styles.noteRow}>
+          <Text style={[styles.note, differenceCents !== 0 ? styles.noteWarning : null]}>
+            {getNote()}
+          </Text>
+          {editingEntry ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleRemoveEditingMember}
+                style={styles.noteAction}
+              >
+                <Text style={[styles.noteActionLabel, styles.noteActionStrong]}>
+                  {copy.removeFromSection}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={finishEditing}
+                style={styles.noteAction}
+              >
+                <Text style={[styles.noteActionLabel, styles.noteActionAccent]}>{copy.done}</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleResetEven}
+              style={styles.noteAction}
+            >
+              <Text style={styles.noteActionLabel}>{copy.resetEven}</Text>
+            </Pressable>
+          )}
+        </View>
+        <AmountKeypad keyHeight={layout.keyHeight} onKeyPress={handleKeyPress} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={goAfterSave}
+          style={[styles.saveButton, { height: layout.saveHeight }]}
+        >
+          <Text style={styles.saveButtonLabel}>
+            {draft.billId ? copy.saveBill : copy.createBill}
+          </Text>
+        </Pressable>
+      </View>
+
+      {isDateOpen ? (
+        <CalendarModal
+          onChange={(billDate) => setBillDraft({ ...draft, billDate })}
+          onClose={() => setIsDateOpen(false)}
+          value={draft.billDate}
+        />
+      ) : null}
+    </View>
   );
 }

@@ -1,20 +1,42 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo } from 'react';
+import { Text, View } from 'react-native';
 
+import { BillActionBar } from '../components/BillActionBar';
+import { BillRow } from '../components/BillRow';
+import { EmptyState } from '../components/EmptyState';
+import { PayerAvatars } from '../components/PayerAvatars';
 import { ScreenScaffold } from '../components/ScreenScaffold';
-import { SectionCard } from '../components/SectionCard';
-import { formatDisplayDate } from '../lib/date';
+import { SearchField } from '../components/SearchField';
+import { SectionHeader } from '../components/SectionHeader';
+import { formatDisplayDate, formatMonth } from '../lib/date';
 import { formatCents } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
+import type { BillDetails } from '../types';
 import { styles } from './BillsScreen.styles';
 
 type BillsScreenProps = StackScreenProps<RootStackParamList, 'Bills'>;
 
+/** Bills come sorted by date, so every month is one uninterrupted run. */
+function groupByMonth(bills: BillDetails[]) {
+  const months: BillDetails[][] = [];
+
+  for (const bill of bills) {
+    const month = months[months.length - 1];
+
+    if (month && formatMonth(month[0].billDate) === formatMonth(bill.billDate)) {
+      month.push(bill);
+    } else {
+      months.push([bill]);
+    }
+  }
+
+  return months;
+}
+
 export function BillsScreen({ navigation, route }: BillsScreenProps) {
-  const [isCreateChoiceOpen, setIsCreateChoiceOpen] = useState(false);
   const {
     groupDetail,
     billSearchQuery,
@@ -35,7 +57,6 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
   useEffect(() => {
     return () => {
       setBillSearchQuery('');
-      setIsCreateChoiceOpen(false);
     };
   }, []);
 
@@ -69,18 +90,17 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
     }
   }
 
-  function handleOpenCreateChoice() {
-    setIsCreateChoiceOpen((current) => !current);
-  }
+  function renderPayers(bill: BillDetails) {
+    const payers = bill.payments.filter((payment) => payment.included);
 
-  function handleCreateManually() {
-    setIsCreateChoiceOpen(false);
-    openBillEditor();
-  }
-
-  function handleCreateWithAi() {
-    setIsCreateChoiceOpen(false);
-    navigation.navigate('AiBillCreation', { groupId });
+    return payers.length > 0 ? (
+      <View style={styles.payers}>
+        <PayerAvatars bill={bill} />
+        <Text numberOfLines={1} style={styles.payersLabel}>
+          {copy.payersSummary(payers[0].memberName, payers.length)}
+        </Text>
+      </View>
+    ) : null;
   }
 
   if (!groupDetail || groupDetail.group.id !== groupId) {
@@ -88,84 +108,45 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
   }
 
   return (
-    <ScreenScaffold>
-      <SectionCard
-        hideBottomDivider={filteredBills.length > 0}
-        title={copy.billsSectionTitle}
-        action={
-          <Pressable onPress={handleOpenCreateChoice} style={styles.ghostButton}>
-            <Text style={styles.ghostButtonLabel}>{copy.newBillAction}</Text>
-          </Pressable>
-        }
-      >
-        {isCreateChoiceOpen ? (
-          <View style={styles.choicePanel}>
-            <Text style={styles.selectorTitle}>{copy.chooseBillCreationTitle}</Text>
-            <View style={styles.choiceButtonRow}>
-              <Pressable
-                onPress={handleCreateManually}
-                style={[styles.secondaryActionButton, styles.choiceSecondaryButton]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[styles.secondaryActionButtonLabel, styles.choiceButtonLabel]}
-                >
-                  {copy.createManually}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={handleCreateWithAi}
-                style={[styles.secondaryActionButton, styles.choiceSecondaryButton]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[styles.secondaryActionButtonLabel, styles.choiceButtonLabel]}
-                >
-                  {copy.createWithAi}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-        <TextInput
+    <ScreenScaffold
+      footer={
+        <BillActionBar
+          onCreateManually={() => openBillEditor()}
+          onCreateWithAi={() => navigation.navigate('AiBillCreation', { groupId })}
+        />
+      }
+    >
+      {groupDetail.bills.length > 0 ? (
+        <SearchField
           onChangeText={setBillSearchQuery}
           placeholder={copy.searchBillsPlaceholder}
-          placeholderTextColor="#8a8a8a"
-          style={styles.textInput}
           value={billSearchQuery}
         />
-        {groupDetail.bills.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyStateTitle}>{copy.noBillsYet}</Text>
-            {/* Future helper copy: Create the first bill to see balances and settlement suggestions update instantly. */}
-          </View>
-        ) : filteredBills.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyStateTitle}>{copy.noMatchingBills}</Text>
-            {/* Future helper copy: Try a different bill name or participant search. */}
-          </View>
-        ) : (
-          <View style={styles.billList}>
-            {filteredBills.map((bill) => (
-              <Pressable
+      ) : null}
+      {filteredBills.length === 0 ? (
+        <EmptyState
+          icon={groupDetail.bills.length === 0 ? 'receipt-outline' : 'search'}
+          title={groupDetail.bills.length === 0 ? copy.noBillsYet : copy.noMatchingBills}
+        />
+      ) : (
+        groupByMonth(filteredBills).map((bills) => (
+          <View key={formatMonth(bills[0].billDate)} style={styles.month}>
+            <SectionHeader
+              title={formatMonth(bills[0].billDate, language)}
+              value={formatCents(bills.reduce((sum, bill) => sum + bill.totalCents, 0))}
+            />
+            {bills.map((bill) => (
+              <BillRow
+                amount={<Text style={styles.amount}>{formatCents(bill.totalCents)}</Text>}
+                bill={bill}
+                detail={renderPayers(bill)}
                 key={bill.id}
                 onPress={() => openBillEditor(bill.id)}
-                style={styles.billCard}
-              >
-                <View style={styles.billCardTop}>
-                  <View style={styles.billCopy}>
-                    <Text ellipsizeMode="tail" numberOfLines={1} style={styles.billTitle}>
-                      {bill.name}
-                    </Text>
-                    <Text style={styles.billSubtitle}>{formatDisplayDate(bill.billDate, language)}</Text>
-                  </View>
-                  <Text style={styles.billAmount}>{formatCents(bill.totalCents)}</Text>
-                </View>
-              </Pressable>
+              />
             ))}
           </View>
-        )}
-      </SectionCard>
+        ))
+      )}
     </ScreenScaffold>
   );
 }

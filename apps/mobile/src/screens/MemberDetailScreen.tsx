@@ -1,21 +1,24 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { useCallback, useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { BillRow } from '../components/BillRow';
+import { EmptyState } from '../components/EmptyState';
+import { MemberAvatar } from '../components/MemberAvatar';
 import { ScreenScaffold } from '../components/ScreenScaffold';
-import { SectionCard } from '../components/SectionCard';
-import { formatDisplayDate } from '../lib/date';
+import { SectionHeader } from '../components/SectionHeader';
 import { buildMemberBillActivity } from '../lib/memberActivity';
-import { formatCents } from '../lib/money';
+import { centsToInput, formatCents, formatSignedCents } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
+import { colors } from '../theme';
 import { styles } from './MemberDetailScreen.styles';
 
 type MemberDetailScreenProps = StackScreenProps<RootStackParamList, 'MemberDetail'>;
 
 export function MemberDetailScreen({ navigation, route }: MemberDetailScreenProps) {
-  const { groupDetail, language, loadGroup, openBillDraft, copy } = useSplitmate();
+  const { groupDetail, loadGroup, openBillDraft, copy } = useSplitmate();
   const { groupId, memberId } = route.params;
 
   useFocusEffect(
@@ -57,58 +60,75 @@ export function MemberDetailScreen({ navigation, route }: MemberDetailScreenProp
     }
   }
 
+  // What is left of the balance once bills are counted is money already handed over.
+  const transferredCents = balance.netCents - (balance.paidCents - balance.owedCents);
+
+  function getNetStyle(netCents: number) {
+    return netCents > 0 ? styles.receivable : netCents < 0 ? styles.payable : null;
+  }
+
+  function renderStat(label: string, value: string) {
+    return (
+      <View style={styles.stat}>
+        <Text style={styles.statLabel}>{label}</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statValue}>
+          {value}
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <ScreenScaffold>
-      <View style={styles.statsRow}>
-        <View style={styles.statTile}>
-          <Text style={styles.statValue}>{formatCents(balance.owedCents)}</Text>
-          <Text style={styles.statLabel}>{copy.memberTotalSpent}</Text>
-        </View>
-        <View style={[styles.statTile, styles.statTileBordered]}>
-          <Text style={styles.statValue}>{formatCents(balance.paidCents)}</Text>
-          <Text style={styles.statLabel}>{copy.memberTotalPaid}</Text>
-        </View>
+      <View style={styles.hero}>
+        <MemberAvatar
+          avatar={member.avatar}
+          backdrop={colors.surface}
+          name={member.name}
+          size={88}
+        />
+        <Text style={[styles.status, getNetStyle(balance.netCents)]}>
+          {balance.netCents > 0
+            ? copy.receivable
+            : balance.netCents < 0
+              ? copy.payable
+              : copy.settledUp}
+        </Text>
+        <Text style={styles.net}>{formatCents(Math.abs(balance.netCents))}</Text>
       </View>
 
-      <SectionCard
-        hideBottomDivider={memberActivity.length > 0}
-        title={copy.memberBillDetails}
-      >
+      <View style={styles.stats}>
+        {renderStat(copy.memberTotalPaid, formatCents(balance.paidCents))}
+        {renderStat(copy.memberTotalSpent, formatCents(balance.owedCents))}
+        {transferredCents !== 0
+          ? renderStat(copy.transfersShort, formatSignedCents(transferredCents))
+          : null}
+      </View>
+
+      <View style={styles.bills}>
+        <SectionHeader title={copy.memberBillDetails} />
         {memberActivity.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyStateTitle}>{copy.noMemberBills}</Text>
-          </View>
+          <EmptyState icon="receipt-outline" title={copy.noMemberBills} />
         ) : (
-          <View style={styles.billList}>
-            {memberActivity.map(({ bill, paidCents, spentCents }) => (
-              <Pressable key={bill.id} onPress={() => openBill(bill.id)} style={styles.billCard}>
-                <View style={styles.billCardTop}>
-                  <View style={styles.billCopy}>
-                    <Text ellipsizeMode="tail" numberOfLines={1} style={styles.billTitle}>
-                      {bill.name}
-                    </Text>
-                    <Text style={styles.billSubtitle}>
-                      {formatDisplayDate(bill.billDate, language)}
-                    </Text>
-                  </View>
-                  <Text style={styles.billAmount}>{formatCents(bill.totalCents)}</Text>
-                </View>
-                <View style={styles.memberBillBreakdown}>
-                  <View style={styles.memberBillMetric}>
-                    <Text style={styles.memberBillMetricLabel}>{copy.memberSpent}</Text>
-                    <Text style={styles.memberBillMetricValue}>{formatCents(spentCents)}</Text>
-                  </View>
-                  <View style={styles.memberBillMetric}>
-                    <Text style={styles.memberBillMetricLabel}>{copy.memberPaid}</Text>
-                    <Text style={styles.memberBillMetricValue}>{formatCents(paidCents)}</Text>
-                  </View>
-                  <Text style={styles.rowChevron}>›</Text>
-                </View>
-              </Pressable>
-            ))}
-          </View>
+          memberActivity.map(({ bill, paidCents, spentCents }) => (
+            <BillRow
+              amount={
+                <Text style={[styles.billNet, getNetStyle(paidCents - spentCents)]}>
+                  {formatSignedCents(paidCents - spentCents, centsToInput)}
+                </Text>
+              }
+              bill={bill}
+              detail={
+                <Text style={styles.billDetail}>
+                  {copy.memberBillSummary(centsToInput(paidCents), centsToInput(spentCents))}
+                </Text>
+              }
+              key={bill.id}
+              onPress={() => openBill(bill.id)}
+            />
+          ))
         )}
-      </SectionCard>
+      </View>
     </ScreenScaffold>
   );
 }

@@ -1,4 +1,3 @@
-import { formatDateParts } from './date';
 import { centsToInput, parseAmountInput, sanitizeAmountInput } from './money';
 import { rebalanceAllocations } from './split';
 import type { BillDraft, EditableAllocation, Member } from '../types';
@@ -927,7 +926,6 @@ export function buildBillDraftFromParsedExpense(
   const totalInput = sanitizeAmountInput(parsedBill.totalAmountText || '');
   const totalCents = parseAmountInput(totalInput);
   const currentDate = parsedBill.billDate ?? Date.now();
-  const nextDateParts = formatDateParts(currentDate);
   const resolvedPaidBy = resolveParticipantsToMembers(members, parsedBill.paidBy);
   const resolvedSharedBy = resolveParticipantsToMembers(members, parsedBill.sharedBy);
   const paidByMemberIds = new Set(resolvedPaidBy.map((entry) => entry.memberId));
@@ -967,9 +965,6 @@ export function buildBillDraftFromParsedExpense(
     totalCents,
     totalInput,
     billDate: currentDate,
-    billYearInput: nextDateParts.year,
-    billMonthInput: nextDateParts.month,
-    billDayInput: nextDateParts.day,
     payments: nextPayments,
     shares: nextShares,
   } satisfies BillDraft;

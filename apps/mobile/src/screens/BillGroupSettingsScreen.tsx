@@ -1,26 +1,17 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
-import { useCallback, useEffect } from 'react';
-import { Pressable, Text, TextInput } from 'react-native';
+import { useCallback } from 'react';
 
+import { GroupSettingsForm } from '../components/GroupSettingsForm';
 import { ScreenScaffold } from '../components/ScreenScaffold';
-import { SectionCard } from '../components/SectionCard';
+import { SettingsList, SettingsRow } from '../components/SettingsList';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { sharedStyles as styles } from '../styles/sharedStyles';
 
 type BillGroupSettingsScreenProps = StackScreenProps<RootStackParamList, 'BillGroupSettings'>;
 
 export function BillGroupSettingsScreen({ navigation, route }: BillGroupSettingsScreenProps) {
-  const {
-    groupDetail,
-    groupNameInput,
-    setGroupNameInput,
-    loadGroup,
-    handleUpdateGroupName,
-    confirmDeleteGroup,
-    copy,
-  } = useSplitmate();
+  const { groupDetail, loadGroup, renameGroup, confirmDeleteGroup, copy } = useSplitmate();
   const { groupId } = route.params;
 
   useFocusEffect(
@@ -29,44 +20,43 @@ export function BillGroupSettingsScreen({ navigation, route }: BillGroupSettings
     }, [groupId])
   );
 
-  useEffect(() => {
-    setGroupNameInput(groupDetail?.group.id === groupId ? groupDetail.group.name : '');
-  }, [groupDetail?.group.id, groupDetail?.group.name, groupId]);
-
   if (!groupDetail || groupDetail.group.id !== groupId) {
     return <ScreenScaffold />;
   }
 
-  return (
-    <ScreenScaffold>
-      <SectionCard title={copy.nameField}>
-        <TextInput
-          onChangeText={setGroupNameInput}
-          placeholder={copy.groupNamePlaceholder}
-          placeholderTextColor="#8a8a8a"
-          style={styles.textInput}
-          value={groupNameInput}
-        />
-        <Pressable
-          onPress={() => handleUpdateGroupName(groupDetail.group.id)}
-          style={styles.primaryButton}
-        >
-          <Text style={styles.primaryButtonLabel}>{copy.saveGroupName}</Text>
-        </Pressable>
-      </SectionCard>
+  const { group, members, bills, recordedTransfers } = groupDetail;
 
-      <SectionCard title={copy.deleteGroup}>
-        <Pressable
-          onPress={() =>
-            confirmDeleteGroup(groupDetail.group.id, groupDetail.group.name, () =>
-              navigation.popTo('Groups')
-            )
-          }
-          style={styles.dangerButton}
-        >
-          <Text style={styles.dangerButtonLabel}>{copy.deleteGroup}</Text>
-        </Pressable>
-      </SectionCard>
-    </ScreenScaffold>
+  return (
+    <GroupSettingsForm
+      deleteLabel={copy.deleteGroup}
+      name={group.name}
+      namePlaceholder={copy.groupNamePlaceholder}
+      onDelete={() =>
+        confirmDeleteGroup(groupId, group.name, () => navigation.popTo('Groups'))
+      }
+      onRename={(name) => renameGroup(groupId, name)}
+      saveLabel={copy.saveGroupName}
+    >
+      <SettingsList>
+        <SettingsRow
+          icon="people-outline"
+          label={copy.members}
+          onPress={() => navigation.navigate('Members', { groupId })}
+          value={String(members.length)}
+        />
+        <SettingsRow
+          icon="receipt-outline"
+          label={copy.bills}
+          onPress={() => navigation.navigate('Bills', { groupId })}
+          value={String(bills.length)}
+        />
+        <SettingsRow
+          icon="swap-horizontal-outline"
+          label={copy.transferHistory}
+          onPress={() => navigation.navigate('Transfers', { groupId })}
+          value={String(recordedTransfers.length)}
+        />
+      </SettingsList>
+    </GroupSettingsForm>
   );
 }

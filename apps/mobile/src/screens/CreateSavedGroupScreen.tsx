@@ -1,10 +1,12 @@
 import type { StackScreenProps } from '@react-navigation/stack';
-import { useCallback, useLayoutEffect, useState } from 'react';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
 
-import { DraftMembersEditor } from '../components/DraftMembersEditor';
-import type { DraftMember } from '../components/DraftMembersEditor';
+import { DraftPeopleEditor } from '../components/DraftPeopleEditor';
+import { NameField } from '../components/NameField';
+import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenScaffold } from '../components/ScreenScaffold';
+import { SectionHeader } from '../components/SectionHeader';
+import { showDialog } from '../lib/dialog';
 import {
   createSavedGroup,
   createSavedGroupMember,
@@ -12,25 +14,25 @@ import {
 } from '../lib/repository';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { sharedStyles as styles } from '../styles/sharedStyles';
+import type { Person } from '../types';
 
 type CreateSavedGroupScreenProps = StackScreenProps<RootStackParamList, 'CreateSavedGroup'>;
 
 export function CreateSavedGroupScreen({ navigation }: CreateSavedGroupScreenProps) {
   const [name, setName] = useState('');
-  const [members, setMembers] = useState<DraftMember[]>([]);
+  const [members, setMembers] = useState<Person[]>([]);
   const { refreshSavedGroups, copy } = useSplitmate();
 
-  const handleCreate = useCallback(() => {
+  function handleCreate() {
     const trimmedName = name.trim();
 
     if (!trimmedName) {
-      Alert.alert(copy.alertSavedGroupNameNeededTitle, copy.alertSavedGroupNameNeededBody);
+      showDialog(copy.alertSavedGroupNameNeededTitle, copy.alertSavedGroupNameNeededBody);
       return;
     }
 
     if (savedGroupNameExists(trimmedName)) {
-      Alert.alert(copy.alertDuplicateSavedGroupNameTitle, copy.alertDuplicateSavedGroupNameBody);
+      showDialog(copy.alertDuplicateSavedGroupNameTitle, copy.alertDuplicateSavedGroupNameBody);
       return;
     }
 
@@ -43,47 +45,21 @@ export function CreateSavedGroupScreen({ navigation }: CreateSavedGroupScreenPro
       savedGroupId: group.id,
       savedGroupName: group.name,
     });
-  }, [copy, members, name, navigation, refreshSavedGroups]);
-
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <Pressable onPress={handleCreate} style={styles.headerDoneButton}>
-          <Text style={styles.headerDoneButtonLabel}>{copy.done}</Text>
-        </Pressable>
-      ),
-    });
-  }, [copy.done, handleCreate, navigation]);
+  }
 
   return (
-    <ScreenScaffold>
-      <View style={styles.formSection}>
-        <View style={styles.creationSectionHeader}>
-          <View style={styles.creationStepBadge}>
-            <Text style={styles.creationStepBadgeLabel}>1</Text>
-          </View>
-          <Text style={styles.formSectionTitle}>{copy.nameStepTitle}</Text>
-        </View>
-        <Text style={styles.creationFieldLabel}>{copy.savedGroupNamePlaceholder}</Text>
-        <TextInput
-          autoFocus
-          onChangeText={setName}
-          placeholder={copy.savedGroupNamePlaceholder}
-          placeholderTextColor="#8a8a8a"
-          style={styles.textInput}
-          value={name}
-        />
-      </View>
-
-      <View style={styles.formSection}>
-        <View style={styles.creationSectionHeader}>
-          <View style={styles.creationStepBadge}>
-            <Text style={styles.creationStepBadgeLabel}>2</Text>
-          </View>
-          <Text style={styles.formSectionTitle}>{copy.membersStepTitle}</Text>
-        </View>
-        <DraftMembersEditor copy={copy} members={members} onChange={setMembers} />
-      </View>
+    <ScreenScaffold
+      footer={<PrimaryButton label={copy.createSavedGroup} onPress={handleCreate} />}
+      footerFollowsKeyboard
+    >
+      <NameField
+        autoFocus
+        onChangeText={setName}
+        placeholder={copy.savedGroupNamePlaceholder}
+        value={name}
+      />
+      <SectionHeader title={`${members.length} ${copy.membersUnit(members.length)}`} />
+      <DraftPeopleEditor onChange={setMembers} people={members} />
     </ScreenScaffold>
   );
 }

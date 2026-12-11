@@ -29,6 +29,13 @@ export function formatCents(cents: number) {
   return `${sign}$${dollars.toFixed(2)}`;
 }
 
+/** A balance with an explicit sign: "+$131.00" when owed money, "−$80.00" when owing. */
+export function formatSignedCents(cents: number, format: (cents: number) => string = formatCents) {
+  const sign = cents > 0 ? '+' : cents < 0 ? '−' : '';
+
+  return `${sign}${format(Math.abs(cents))}`;
+}
+
 export function centsToInput(cents: number) {
   return (cents / 100).toFixed(2);
 }

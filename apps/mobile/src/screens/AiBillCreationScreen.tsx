@@ -1,18 +1,22 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { MemberAvatar } from '../components/MemberAvatar';
+import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenScaffold } from '../components/ScreenScaffold';
-import { SectionCard } from '../components/SectionCard';
 import { formatDisplayDate } from '../lib/date';
 import {
   buildBillDraftFromParsedExpense,
   type ParsedBillCreationDraft,
+  type ParsedExpenseParticipant,
 } from '../lib/expenseParser';
 import type { RootStackParamList } from '../navigation/types';
 import { parseBillCreationMessageWithQwen } from '../services/qwen';
 import { useSplitmate } from '../state/SplitmateProvider';
+import { colors } from '../theme';
 import { styles } from './AiBillCreationScreen.styles';
 
 type AiBillCreationScreenProps = StackScreenProps<RootStackParamList, 'AiBillCreation'>;
@@ -39,6 +43,13 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
       loadGroup(groupId);
     }, [groupId])
   );
+
+  // A draft only answers the description it was made from.
+  function handleChangeInput(value: string) {
+    setAiExpenseInput(value);
+    setAiParsedBill(null);
+    setAiError(null);
+  }
 
   async function handleAiParse() {
     const trimmedInput = aiExpenseInput.trim();
@@ -86,86 +97,120 @@ export function AiBillCreationScreen({ navigation, route }: AiBillCreationScreen
     return <ScreenScaffold />;
   }
 
-  function formatParticipantAmount(entry: { amountText?: string }) {
-    return entry.amountText || MISSING_AI_VALUE;
-  }
+  const { members } = groupDetail;
+  const actionLabel = isAiLoading ? `${copy.aiBillCreationAction}...` : copy.aiBillCreationAction;
 
-  function renderParticipantDetails(entries: { name: string; amountText?: string }[]) {
-    if (entries.length === 0) {
-      return <Text style={styles.aiResultLine}>{MISSING_AI_VALUE}</Text>;
-    }
-
-    return entries.map((entry) => (
-      <Text key={`${entry.name}-${entry.amountText ?? 'none'}`} style={styles.aiResultLine}>
-        - {entry.name || MISSING_AI_VALUE}: {formatParticipantAmount(entry)}
-      </Text>
-    ));
-  }
-
-  function renderDraftSummary(draft: ParsedBillCreationDraft) {
-    const displayDate = draft.billDate
-      ? formatDisplayDate(draft.billDate, language)
-      : draft.dateText || MISSING_AI_VALUE;
-
+  function renderParticipants(title: string, entries: ParsedExpenseParticipant[]) {
     return (
-      <View style={styles.aiResultList}>
-        <Text style={styles.aiResultLine}>
-          {copy.nameField}: {draft.title || MISSING_AI_VALUE}
-        </Text>
-        <Text style={styles.aiResultLine}>
-          {copy.totalField}: {draft.totalAmountText || MISSING_AI_VALUE}
-        </Text>
-        <Text style={styles.aiResultLine}>
-          {copy.aiBillCreationDateLabel}: {displayDate}
-        </Text>
-        <View style={styles.aiResultDetailGroup}>
-          <Text style={styles.aiResultLine}>{copy.aiBillCreationPaidByLabel}:</Text>
-          {renderParticipantDetails(draft.paidBy)}
+      <View style={styles.participants}>
+        <Text style={styles.participantsTitle}>{title}</Text>
+        {entries.length === 0 ? (
+          <Text style={styles.participantName}>{MISSING_AI_VALUE}</Text>
+        ) : (
+          entries.map((entry, index) => {
+            const member = members.find(
+              ({ name }) => name.toLocaleLowerCase() === entry.name.trim().toLocaleLowerCase()
+            );
+
+            return (
+              <View key={`${entry.name}-${index}`} style={styles.participant}>
+                {member ? (
+                  <MemberAvatar
+                    avatar={member.avatar}
+                    backdrop={colors.raised}
+                    name={member.name}
+                    size={32}
+                  />
+                ) : null}
+                <Text numberOfLines={1} style={styles.participantName}>
+                  {entry.name || MISSING_AI_VALUE}
+                </Text>
+                {entry.amountText ? (
+                  <Text style={styles.participantAmount}>{entry.amountText}</Text>
+                ) : null}
+              </View>
+            );
+          })
+        )}
+      </View>
+    );
+  }
+
+  function renderDraft(draft: ParsedBillCreationDraft) {
+    return (
+      <View style={styles.draft}>
+        <View style={styles.draftHeader}>
+          <Text style={styles.draftName}>{draft.title || MISSING_AI_VALUE}</Text>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={styles.draftTotal}>
+            ${draft.totalAmountText || MISSING_AI_VALUE}
+          </Text>
+          <Text style={styles.draftDate}>
+            {draft.billDate
+              ? formatDisplayDate(draft.billDate, language)
+              : draft.dateText || MISSING_AI_VALUE}
+          </Text>
         </View>
-        <View style={styles.aiResultDetailGroup}>
-          <Text style={styles.aiResultLine}>{copy.aiBillCreationSharedByLabel}:</Text>
-          {renderParticipantDetails(draft.sharedBy)}
-        </View>
+        {renderParticipants(copy.aiBillCreationPaidByLabel, draft.paidBy)}
+        {renderParticipants(copy.aiBillCreationSharedByLabel, draft.sharedBy)}
       </View>
     );
   }
 
   return (
-    <ScreenScaffold>
-      <SectionCard title={copy.aiBillCreationTitle}>
-        <TextInput
-          multiline
-          onChangeText={setAiExpenseInput}
-          placeholder={copy.aiBillCreationPlaceholder}
-          placeholderTextColor="#8a8a8a"
-          style={[styles.textInput, styles.multilineInput]}
-          textAlignVertical="top"
-          value={aiExpenseInput}
+    <ScreenScaffold
+      footer={
+        <PrimaryButton
+          disabled={isAiLoading}
+          label={aiParsedBill ? copy.aiBillCreationUseDraftAction : actionLabel}
+          onPress={aiParsedBill ? handleUseAiDraft : handleAiParse}
         />
-        <View style={styles.choiceButtonRow}>
+      }
+      footerFollowsKeyboard
+    >
+      <Text accessibilityRole="header" style={styles.prompt}>
+        {copy.aiBillCreationPrompt}
+      </Text>
+      <TextInput
+        accessibilityLabel={copy.aiBillCreationPrompt}
+        editable={!isAiLoading}
+        multiline
+        onChangeText={handleChangeInput}
+        placeholder={copy.aiBillCreationPlaceholder}
+        placeholderTextColor={colors.textMuted}
+        style={styles.input}
+        textAlignVertical="top"
+        value={aiExpenseInput}
+      />
+      {aiError ? <Text style={styles.error}>{aiError}</Text> : null}
+      {aiParsedBill ? (
+        <>
+          {renderDraft(aiParsedBill)}
           <Pressable
+            accessibilityRole="button"
             disabled={isAiLoading}
             onPress={handleAiParse}
-            style={[styles.primaryButton, isAiLoading ? styles.primaryButtonDisabled : null]}
+            style={styles.retry}
           >
-            <Text style={styles.primaryButtonLabel}>
-              {isAiLoading ? `${copy.aiBillCreationAction}...` : copy.aiBillCreationAction}
+            <Text style={styles.retryLabel}>
+              {isAiLoading ? actionLabel : copy.aiBillCreationRetry}
             </Text>
           </Pressable>
+        </>
+      ) : members.length >= 2 && !aiExpenseInput ? (
+        <View style={styles.examples}>
+          {copy.aiBillCreationExamples(members[0].name, members[1].name).map((example) => (
+            <Pressable
+              accessibilityRole="button"
+              key={example}
+              onPress={() => handleChangeInput(example)}
+              style={styles.example}
+            >
+              <Ionicons color={colors.textMuted} name="bulb-outline" size={18} />
+              <Text style={styles.exampleLabel}>{example}</Text>
+            </Pressable>
+          ))}
         </View>
-        {aiError ? <Text style={styles.errorText}>{aiError}</Text> : null}
-        {aiParsedBill ? (
-          <View style={styles.aiResultWrap}>
-            <Text style={styles.aiResultTitle}>{copy.aiBillCreationResultTitle}</Text>
-            <View style={styles.aiResultCompareList}>
-              {renderDraftSummary(aiParsedBill)}
-              <Pressable onPress={handleUseAiDraft} style={styles.primaryButton}>
-                <Text style={styles.primaryButtonLabel}>{copy.aiBillCreationUseDraftAction}</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-      </SectionCard>
+      ) : null}
     </ScreenScaffold>
   );
 }

@@ -1,10 +1,10 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, Text, TextInput } from 'react-native';
 
+import { GroupSettingsForm } from '../components/GroupSettingsForm';
 import { ScreenScaffold } from '../components/ScreenScaffold';
-import { SectionCard } from '../components/SectionCard';
+import { showDialog } from '../lib/dialog';
 import {
   deleteSavedGroup,
   getSavedGroupDetail,
@@ -13,7 +13,6 @@ import {
 } from '../lib/repository';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
-import { sharedStyles as styles } from '../styles/sharedStyles';
 import type { SavedGroupDetail } from '../types';
 
 type SavedGroupSettingsScreenProps = StackScreenProps<
@@ -28,26 +27,23 @@ export function SavedGroupSettingsScreen({
   const { savedGroupId } = route.params;
   const { refreshSavedGroups, copy } = useSplitmate();
   const [detail, setDetail] = useState<SavedGroupDetail | null>(null);
-  const [groupName, setGroupName] = useState(route.params.savedGroupName);
 
   useFocusEffect(
     useCallback(() => {
-      const nextDetail = getSavedGroupDetail(savedGroupId);
-      setDetail(nextDetail);
-      setGroupName(nextDetail?.group.name ?? '');
+      setDetail(getSavedGroupDetail(savedGroupId));
     }, [savedGroupId])
   );
 
-  function handleSaveGroupName() {
-    const trimmedName = groupName.trim();
+  function handleRename(name: string) {
+    const trimmedName = name.trim();
 
     if (!trimmedName) {
-      Alert.alert(copy.alertSavedGroupNameNeededTitle, copy.alertSavedGroupNameNeededBody);
+      showDialog(copy.alertSavedGroupNameNeededTitle, copy.alertSavedGroupNameNeededBody);
       return;
     }
 
     if (savedGroupNameExists(trimmedName, savedGroupId)) {
-      Alert.alert(copy.alertDuplicateSavedGroupNameTitle, copy.alertDuplicateSavedGroupNameBody);
+      showDialog(copy.alertDuplicateSavedGroupNameTitle, copy.alertDuplicateSavedGroupNameBody);
       return;
     }
 
@@ -62,7 +58,7 @@ export function SavedGroupSettingsScreen({
       return;
     }
 
-    Alert.alert(
+    showDialog(
       copy.alertDeleteSavedGroupTitle,
       copy.alertDeleteSavedGroupBody(detail.group.name),
       [
@@ -85,25 +81,13 @@ export function SavedGroupSettingsScreen({
   }
 
   return (
-    <ScreenScaffold>
-      <SectionCard title={copy.nameField}>
-        <TextInput
-          onChangeText={setGroupName}
-          placeholder={copy.savedGroupNamePlaceholder}
-          placeholderTextColor="#8a8a8a"
-          style={styles.textInput}
-          value={groupName}
-        />
-        <Pressable onPress={handleSaveGroupName} style={styles.primaryButton}>
-          <Text style={styles.primaryButtonLabel}>{copy.saveSavedGroupName}</Text>
-        </Pressable>
-      </SectionCard>
-
-      <SectionCard title={copy.deleteSavedGroup}>
-        <Pressable onPress={handleDeleteGroup} style={styles.dangerButton}>
-          <Text style={styles.dangerButtonLabel}>{copy.deleteSavedGroup}</Text>
-        </Pressable>
-      </SectionCard>
-    </ScreenScaffold>
+    <GroupSettingsForm
+      deleteLabel={copy.deleteSavedGroup}
+      name={detail.group.name}
+      namePlaceholder={copy.savedGroupNamePlaceholder}
+      onDelete={handleDeleteGroup}
+      onRename={handleRename}
+      saveLabel={copy.saveSavedGroupName}
+    />
   );
 }

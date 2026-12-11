@@ -1,17 +1,15 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AVATAR_OPTIONS } from '../constants';
 import { getCopy } from '../i18n';
 import type { AppCopy, AppLanguage } from '../i18n';
 import { getAppSetting, initializeDatabase, setAppSetting } from '../lib/database';
-import { parseDateParts } from '../lib/date';
+import { showDialog } from '../lib/dialog';
 import { centsToInput, parseAmountInput, sanitizeAmountInput } from '../lib/money';
 import {
   buildBillDraft,
-  copySavedGroupMembersToGroup,
   createGroup,
   createMember,
   createTransfer,
@@ -34,6 +32,7 @@ import type {
   EditableAllocation,
   GroupDetail,
   GroupSummary,
+  Person,
   SavedGroupSummary,
 } from '../types';
 import { sumIncluded } from '../utils/display';
@@ -50,31 +49,31 @@ type SplitmateContextValue = {
   groupDetail: GroupDetail | null;
   billDraft: BillDraft | null;
   billSearchQuery: string;
-  newGroupName: string;
-  groupNameInput: string;
-  memberName: string;
-  memberAvatar: string;
-  editingMemberId: string | null;
   activeAllocationInput: { section: AllocationSectionName; memberId: string } | null;
   setBillSearchQuery: (value: string) => void;
-  setNewGroupName: (value: string) => void;
-  setGroupNameInput: (value: string) => void;
-  setMemberName: (value: string) => void;
-  setMemberAvatar: (value: string) => void;
   setBillDraft: Dispatch<SetStateAction<BillDraft | null>>;
-  toggleLanguage: () => void;
+  changeLanguage: (language: AppLanguage) => void;
   refreshGroups: () => void;
   refreshSavedGroups: () => void;
   refreshGroup: (groupId: string) => void;
   loadGroup: (groupId: string) => void;
-  resetMemberForm: () => void;
-  createGroupFromInput: (savedGroupId?: string) => GroupSummary | null;
-  handleAddMember: (groupId: string) => void;
-  handleStartEditMember: (memberId: string, name: string, avatar: string) => void;
-  handleUpdateGroupName: (groupId: string) => void;
+  /** Returns the new group's id, or null if the name was rejected. */
+  createGroupWithMembers: (
+    name: string,
+    members: Pick<Person, 'name' | 'avatar'>[]
+  ) => string | null;
+  renameGroup: (groupId: string, name: string) => void;
+  /** Returns what is wrong with the input, or null once it is saved. */
+  saveMember: (
+    groupId: string,
+    input: { id?: string; name: string; avatar: string }
+  ) => string | null;
+  deleteMember: (memberId: string, groupId: string) => void;
   openBillDraft: (groupId: string, billId?: string) => boolean;
-  updateDraftTotal: (value: string) => void;
-  updateDraftDatePart: (part: 'year' | 'month' | 'day', value: string) => string;
+  updateDraftTotal: (
+    value: string,
+    baseAllocations?: Pick<BillDraft, 'payments' | 'shares'>
+  ) => void;
   updateAllocationAmount: (section: AllocationSectionName, memberId: string, value: string) => void;
   addAllocationMember: (section: AllocationSectionName, memberId: string) => void;
   removeAllocationMember: (section: AllocationSectionName, memberId: string) => void;
@@ -92,7 +91,6 @@ type SplitmateContextValue = {
   ) => boolean;
   confirmDeleteTransfer: (transferId: string, groupId: string) => void;
   isMemberReferenced: (memberId: string) => boolean;
-  confirmRemoveMember: (memberId: string, memberName: string, groupId: string) => void;
 };
 
 const SplitmateContext = createContext<SplitmateContextValue | null>(null);
@@ -118,10 +116,6 @@ function validateDraft(draft: BillDraft, copy: AppCopy) {
 
   if (draft.totalCents <= 0) {
     return copy.validationTotalRequired;
-  }
-
-  if (!parseDateParts(draft.billYearInput, draft.billMonthInput, draft.billDayInput)) {
-    return copy.validationDateRequired;
   }
 
   const paymentCount = draft.payments.filter((entry) => entry.included).length;
@@ -150,11 +144,6 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
   const [groupDetail, setGroupDetail] = useState<GroupDetail | null>(null);
   const [billDraft, setBillDraft] = useState<BillDraft | null>(null);
   const [billSearchQuery, setBillSearchQuery] = useState('');
-  const [newGroupName, setNewGroupName] = useState('');
-  const [groupNameInput, setGroupNameInput] = useState('');
-  const [memberName, setMemberName] = useState('');
-  const [memberAvatar, setMemberAvatar] = useState(AVATAR_OPTIONS[0]);
-  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [activeAllocationInput, setActiveAllocationInput] = useState<{
     section: AllocationSectionName;
     memberId: string;
@@ -178,14 +167,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     refreshGroup(groupId);
   }
 
-  function resetMemberForm() {
-    setMemberName('');
-    setMemberAvatar(AVATAR_OPTIONS[0]);
-    setEditingMemberId(null);
-  }
-
-  function toggleLanguage() {
-    const nextLanguage = language === 'en' ? 'zh' : 'en';
+  function changeLanguage(nextLanguage: AppLanguage) {
     setAppSetting('language', nextLanguage);
     setLanguage(nextLanguage);
   }
@@ -203,77 +185,68 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     setIsReady(true);
   }, []);
 
-  function createGroupFromInput(savedGroupId?: string) {
-    const trimmedName = newGroupName.trim();
+  function createGroupWithMembers(name: string, members: Pick<Person, 'name' | 'avatar'>[]) {
+    const trimmedName = name.trim();
 
     if (!trimmedName) {
-      Alert.alert(copy.alertGroupNameNeededTitle, copy.alertGroupNameCreateBody);
+      showDialog(copy.alertGroupNameNeededTitle, copy.alertGroupNameCreateBody);
       return null;
     }
 
     if (groupNameExists(trimmedName)) {
-      Alert.alert(copy.alertDuplicateGroupNameTitle, copy.alertDuplicateGroupNameBody);
+      showDialog(copy.alertDuplicateGroupNameTitle, copy.alertDuplicateGroupNameBody);
       return null;
     }
 
     const group = createGroup(trimmedName);
-    const memberCount = savedGroupId
-      ? copySavedGroupMembersToGroup(group.id, savedGroupId)
-      : 0;
-    setNewGroupName('');
+
+    for (const member of members) {
+      createMember(group.id, member.name, member.avatar);
+    }
+
     refreshGroups();
-    return { ...group, memberCount, billCount: 0, totalCents: 0 };
+    return group.id;
   }
 
-  function handleAddMember(groupId: string) {
-    const trimmedName = memberName.trim();
+  function saveMember(
+    groupId: string,
+    { id, name, avatar }: { id?: string; name: string; avatar: string }
+  ) {
+    const trimmedName = name.trim();
 
     if (!trimmedName) {
-      Alert.alert(copy.alertMemberNameNeededTitle, copy.alertMemberNameNeededBody);
-      return;
+      return copy.alertMemberNameNeededBody;
     }
 
-    const hasDuplicateName = memberNameExists(groupId, trimmedName, editingMemberId ?? undefined);
-
-    if (hasDuplicateName) {
-      Alert.alert(copy.alertDuplicateMemberNameTitle, copy.alertDuplicateMemberNameBody);
-      return;
+    if (memberNameExists(groupId, trimmedName, id)) {
+      return copy.alertDuplicateMemberNameBody;
     }
 
-    if (editingMemberId) {
-      updateMemberRecord(editingMemberId, groupId, trimmedName, memberAvatar);
+    if (id) {
+      updateMemberRecord(id, groupId, trimmedName, avatar);
     } else {
-      createMember(groupId, trimmedName, memberAvatar);
+      createMember(groupId, trimmedName, avatar);
     }
 
-    resetMemberForm();
+    refreshGroup(groupId);
+    return null;
+  }
+
+  function deleteMember(memberId: string, groupId: string) {
+    removeMember(memberId, groupId);
     refreshGroup(groupId);
   }
 
-  function handleStartEditMember(memberId: string, name: string, avatar: string) {
-    setEditingMemberId(memberId);
-    setMemberName(name);
-    setMemberAvatar(avatar);
-  }
-
-  function handleUpdateGroupName(groupId: string) {
-    if (!groupDetail) {
-      return;
-    }
-
-    const trimmedName = groupNameInput.trim();
+  function renameGroup(groupId: string, name: string) {
+    const trimmedName = name.trim();
 
     if (!trimmedName) {
-      Alert.alert(copy.alertGroupNameNeededTitle, copy.alertGroupNameSaveBody);
-      return;
-    }
-
-    if (trimmedName === groupDetail.group.name) {
+      showDialog(copy.alertGroupNameNeededTitle, copy.alertGroupNameSaveBody);
       return;
     }
 
     if (groupNameExists(trimmedName, groupId)) {
-      Alert.alert(copy.alertDuplicateGroupNameTitle, copy.alertDuplicateGroupNameBody);
+      showDialog(copy.alertDuplicateGroupNameTitle, copy.alertDuplicateGroupNameBody);
       return;
     }
 
@@ -285,12 +258,12 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     const nextDraft = buildBillDraft(groupId, billId);
 
     if (!nextDraft) {
-      Alert.alert(copy.alertBillNotFoundTitle, copy.alertBillNotFoundBody);
+      showDialog(copy.alertBillNotFoundTitle, copy.alertBillNotFoundBody);
       return false;
     }
 
     if (nextDraft.payments.length === 0) {
-      Alert.alert(copy.alertAddMembersFirstTitle, copy.alertAddMembersFirstBody);
+      showDialog(copy.alertAddMembersFirstTitle, copy.alertAddMembersFirstBody);
       return false;
     }
 
@@ -299,10 +272,18 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     return true;
   }
 
-  function updateDraftTotal(value: string) {
+  // Typing a total digit by digit passes through amounts smaller than the final one.
+  // Callers can pass the allocations from before typing started so those steps
+  // don't clamp amounts that were set by hand.
+  function updateDraftTotal(
+    value: string,
+    baseAllocations?: Pick<BillDraft, 'payments' | 'shares'>
+  ) {
     if (!billDraft) {
       return;
     }
+
+    const { payments, shares } = baseAllocations ?? billDraft;
 
     const sanitized = sanitizeAmountInput(value);
     const totalCents = parseAmountInput(sanitized);
@@ -312,40 +293,14 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
       totalInput: sanitized,
       totalCents,
       payments: syncAllocationInputs(
-        rebalanceAllocations(billDraft.payments, totalCents),
+        rebalanceAllocations(payments, totalCents),
         activeAllocationInput?.section === 'payments' ? activeAllocationInput : undefined
       ),
       shares: syncAllocationInputs(
-        rebalanceAllocations(billDraft.shares, totalCents),
+        rebalanceAllocations(shares, totalCents),
         activeAllocationInput?.section === 'shares' ? activeAllocationInput : undefined
       ),
     });
-  }
-
-  function updateDraftDatePart(part: 'year' | 'month' | 'day', value: string) {
-    if (!billDraft) {
-      return '';
-    }
-
-    const sanitized = value.replace(/\D/g, '');
-    const nextDraft = {
-      ...billDraft,
-      billYearInput: part === 'year' ? sanitized.slice(0, 4) : billDraft.billYearInput,
-      billMonthInput: part === 'month' ? sanitized.slice(0, 2) : billDraft.billMonthInput,
-      billDayInput: part === 'day' ? sanitized.slice(0, 2) : billDraft.billDayInput,
-    };
-    const parsedDate = parseDateParts(
-      nextDraft.billYearInput,
-      nextDraft.billMonthInput,
-      nextDraft.billDayInput
-    );
-
-    setBillDraft({
-      ...nextDraft,
-      billDate: parsedDate ?? billDraft.billDate,
-    });
-
-    return sanitized;
   }
 
   function addAllocationMember(section: AllocationSectionName, memberId: string) {
@@ -494,7 +449,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     const validationError = validateDraft(billDraft, copy);
 
     if (validationError) {
-      Alert.alert(copy.alertBillNotReadyTitle, validationError);
+      showDialog(copy.alertBillNotReadyTitle, validationError);
       return null;
     }
 
@@ -506,7 +461,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
   }
 
   function confirmDeleteBill(billId: string, groupId: string, onDeleted?: () => void) {
-    Alert.alert(copy.alertDeleteBillTitle, copy.alertDeleteBillBody, [
+    showDialog(copy.alertDeleteBillTitle, copy.alertDeleteBillBody, [
       { text: copy.actionCancel, style: 'cancel' },
       {
         text: copy.actionDelete,
@@ -522,7 +477,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
   }
 
   function confirmDeleteGroup(groupId: string, groupName: string, onDeleted?: () => void) {
-    Alert.alert(
+    showDialog(
       copy.alertDeleteGroupTitle,
       copy.alertDeleteGroupBody(groupName),
       [
@@ -534,7 +489,6 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
             deleteGroupRecord(groupId);
             setBillDraft(null);
             setGroupDetail(null);
-            setGroupNameInput('');
             refreshGroups();
             onDeleted?.();
           },
@@ -559,7 +513,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
   }
 
   function confirmDeleteTransfer(transferId: string, groupId: string) {
-    Alert.alert(copy.alertDeleteTransferTitle, copy.alertDeleteTransferBody, [
+    showDialog(copy.alertDeleteTransferTitle, copy.alertDeleteTransferBody, [
       { text: copy.actionCancel, style: 'cancel' },
       {
         text: copy.actionDelete,
@@ -590,38 +544,6 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function confirmRemoveMember(memberId: string, memberName: string, groupId: string) {
-    if (isMemberReferenced(memberId)) {
-      Alert.alert(copy.alertMemberCannotBeRemovedTitle, copy.alertMemberCannotBeRemovedBody(memberName));
-      return;
-    }
-
-    Alert.alert(
-      copy.alertRemoveMemberTitle,
-      copy.alertRemoveMemberBody(memberName),
-      [
-        { text: copy.actionCancel, style: 'cancel' },
-        {
-          text: copy.actionRemove,
-          style: 'destructive',
-          onPress: () => {
-            const wasRemoved = removeMember(memberId, groupId);
-
-            if (!wasRemoved) {
-              Alert.alert(copy.alertMemberCannotBeRemovedTitle, copy.alertMemberCannotBeRemovedBody(memberName));
-              return;
-            }
-
-            if (editingMemberId === memberId) {
-              resetMemberForm();
-            }
-            refreshGroup(groupId);
-          },
-        },
-      ]
-    );
-  }
-
   return (
     <SplitmateContext.Provider
       value={{
@@ -633,31 +555,20 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
         groupDetail,
         billDraft,
         billSearchQuery,
-        newGroupName,
-        groupNameInput,
-        memberName,
-        memberAvatar,
-        editingMemberId,
         activeAllocationInput,
         setBillSearchQuery,
-        setNewGroupName,
-        setGroupNameInput,
-        setMemberName,
-        setMemberAvatar,
         setBillDraft,
-        toggleLanguage,
+        changeLanguage,
         refreshGroups,
         refreshSavedGroups,
         refreshGroup,
         loadGroup,
-        resetMemberForm,
-        createGroupFromInput,
-        handleAddMember,
-        handleStartEditMember,
-        handleUpdateGroupName,
+        createGroupWithMembers,
+        renameGroup,
+        saveMember,
+        deleteMember,
         openBillDraft,
         updateDraftTotal,
-        updateDraftDatePart,
         updateAllocationAmount,
         addAllocationMember,
         removeAllocationMember,
@@ -670,7 +581,6 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
         recordTransfer,
         confirmDeleteTransfer,
         isMemberReferenced,
-        confirmRemoveMember,
       }}
     >
       {isReady ? (
