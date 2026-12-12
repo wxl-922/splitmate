@@ -1,13 +1,15 @@
 # Offline MVP Plan
 
+English · [简体中文](offline-mvp.zh-CN.md)
+
 ## Goal
 
-Build a first version of Splitmate that works fully offline on iOS and Android, without accounts and without network access.
+Splitmate works fully offline on iOS and Android, without accounts and without network access. This is the whole product, not a first step: there is no server, account system, or cloud sync planned.
 
 ## Product assumptions
 
-- A bill group exists only on the current device in v1.
-- Not every person in a bill group needs an account because there are no accounts in v1.
+- A bill group exists only on the current device.
+- Members are just names on the device; nobody in a bill group needs an account, because there are no accounts.
 - Every bill has one or more payer contributions.
   Without payer amounts, we cannot compute the final transfer suggestions shown on the group screen.
 - Money is stored as integer cents, never floating-point dollars.
@@ -15,10 +17,10 @@ Build a first version of Splitmate that works fully offline on iOS and Android, 
 ## Recommended mobile architecture
 
 - React Native with Expo and TypeScript
-- Expo Router for navigation
-- SQLite for persistent local storage
-- Zustand for local UI state
-- React Query only when we add the backend later
+- React Navigation (stack + bottom tabs) for navigation
+- SQLite (`expo-sqlite`) for persistent local storage
+- React context (`SplitmateProvider`, `ThemeProvider`) for app state
+- `expo-secure-store` for the optional AI service settings
 
 ## Screens
 
@@ -26,11 +28,13 @@ Build a first version of Splitmate that works fully offline on iOS and Android, 
 2. Create/edit a bill group, with either manually added members or members copied from a reusable group
 3. Bill-group details
 4. Create/edit bill-group members
-5. Create/edit bills
-6. Settlement summary
-7. Reusable group list and member management
-8. Settings, including a persisted language preference
-9. AI-assisted bill creation from a natural-language description, available when a Qwen API key is configured
+5. Member spending details
+6. Create/edit bills
+7. Settlement summary and recorded transfers
+8. Reusable group list and member management
+9. Settings, including persisted theme and language preferences
+10. AI service settings
+11. AI-assisted bill creation from a natural-language description, available when the user has set up an AI service
 
 ## Local data model
 
@@ -60,6 +64,8 @@ Build a first version of Splitmate that works fully offline on iOS and Android, 
 - `created_at`
 - `updated_at`
 
+`avatar` is stored as text: either an emoji, or `letter:<color>` for a colored first letter of the member's name.
+
 Saved groups are reusable member-list templates. Choosing one while creating a bill group copies its members; there is no ongoing link, so later template edits do not alter bill history.
 
 ### members
@@ -67,7 +73,7 @@ Saved groups are reusable member-list templates. Choosing one while creating a b
 - `id`
 - `group_id`
 - `name`
-- `avatar_uri`
+- `avatar`
 - `sort_order`
 - `created_at`
 - `updated_at`
@@ -78,6 +84,7 @@ Saved groups are reusable member-list templates. Choosing one while creating a b
 - `group_id`
 - `name`
 - `total_cents`
+- `bill_date`
 - `created_at`
 - `updated_at`
 
@@ -97,14 +104,37 @@ Saved groups are reusable member-list templates. Choosing one while creating a b
 - `bill_id`
 - `member_id`
 - `amount_cents`
-- `is_manual`
 - `included`
+- `is_manual`
+- `sort_order`
+
+Each bill has at most one payment row and one share row per member.
+
+### transfers
+
+- `id`
+- `group_id`
+- `from_member_id`
+- `to_member_id`
+- `amount_cents`
+- `transferred_at`
+- `created_at`
+
+Transfers are money members have already paid each other back. They count toward the group balance.
+
+### app_settings
+
+- `key`
+- `value`
+
+Local preferences such as `theme` and `language`. The AI service settings are not stored here; they live in the device's secure storage.
 
 ## Bill creation rules
 
 When a new bill is created:
 
 - user enters `name`
+- user picks a date
 - user enters `total amount`
 - user enters one or more payer amounts
 - sum of payer amounts must equal the bill total
@@ -168,7 +198,9 @@ For each member in a bill group:
 
 - `paid_cents` = sum of this member's payer contributions across all bills
 - `owed_cents` = sum of this member's bill shares across all bills
-- `net_cents = paid_cents - owed_cents`
+- `sent_cents` = sum of recorded transfers this member sent
+- `received_cents` = sum of recorded transfers this member received
+- `net_cents = paid_cents - owed_cents + sent_cents - received_cents`
 
 Interpretation:
 
@@ -189,7 +221,7 @@ Approach:
 4. Transfer `min(debtor_owes, creditor_receives)`
 5. Reduce both balances and continue until all balances reach zero
 
-This greedy settlement produces a small number of transfers and works well for the MVP.
+This greedy settlement produces a small number of transfers and works well in practice.
 
 ## Example from the requirement
 
@@ -211,32 +243,9 @@ One valid minimized settlement:
 - C sends A 2
 - C sends B 5
 
-## Delivery phases
+## Possible next steps
 
-### Phase 1
+All of these stay on the device:
 
-- scaffold React Native app
-- set up navigation
-- add local SQLite database
-- create group/member/bill CRUD
-
-### Phase 2
-
-- implement exact-total split editor
-- implement group balance summary
-- implement minimized settlement suggestions
-
-### Phase 3
-
-- polish mobile UX
-- add local export/import
-- prepare FastAPI/PostgreSQL integration path
-
-## Backend path for v2
-
-When we add accounts and sync later:
-
-- FastAPI becomes the API layer
-- PostgreSQL becomes the source of truth
-- local mobile storage can remain as a cache/offline layer
-- current entities map directly to backend tables
+- local export/import of data (for example to move to a new phone)
+- further mobile UX polish

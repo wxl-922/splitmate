@@ -17,8 +17,6 @@ export type ParsedExpenseDraft = {
 };
 
 // Splitmate bill-creation draft shape for natural-language expense input.
-// This stays frontend-friendly for now, but the response shape is modular so it can
-// move behind a backend later without forcing broad UI refactors.
 export type ParsedBillCreationDraft = ParsedExpenseDraft;
 
 type ResolvedParticipant = {
