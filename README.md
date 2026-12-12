@@ -15,15 +15,11 @@ Splitmate is an offline split-bill app for iOS and Android. Create a group, add 
 
 ### Run it locally
 
-#### Requirements
+You can run Splitmate on a real phone or on an emulator/simulator.
 
-- Node.js `>= 20.19.4` (Node 22 works)
-- For Android: [Android Studio](https://developer.android.com/studio) with an emulator, or an Android phone with USB debugging on
-- For iOS: a Mac with [Xcode](https://developer.apple.com/xcode/) and the iOS Simulator
+#### Install
 
-The app uses native modules (such as `react-native-keyboard-controller`), so run it as a development build with `expo run`, not in the Expo Go app.
-
-#### Steps
+You need Node.js `>= 20.19.4` (Node 22 works).
 
 ```bash
 git clone https://github.com/wxl-922/splitmate.git
@@ -31,19 +27,41 @@ cd splitmate/apps/mobile
 npm install
 ```
 
-Android (emulator or connected phone):
+#### Option 1: Expo Go (quickest, no Android Studio or Xcode)
+
+1. Install **Expo Go** on your phone. The project uses **Expo SDK 54**, so you need an Expo Go version that supports SDK 54.
+2. Start the dev server:
+
+   ```bash
+   npx expo start
+   ```
+
+3. With the phone on the same Wi-Fi as your computer, scan the QR code in the terminal: with the Expo Go app on Android, or with the Camera app on iPhone.
+
+The Expo Go in the app stores usually supports only the newest Expo SDK, so it may refuse to open this project. On Android you can install the Expo Go build for SDK 54 from [expo.dev/go](https://expo.dev/go). On a real iPhone, older Expo Go versions can't be installed; use option 2 instead.
+
+#### Option 2: Development build (on a phone or an emulator)
+
+This compiles the app itself and installs it, so it works whatever Expo Go version you have.
+
+**Android** needs [Android Studio](https://developer.android.com/studio). Connect a phone with USB debugging on, or start an emulator, then run:
 
 ```bash
 npx expo run:android
 ```
 
-iOS (simulator, macOS only):
+**iOS** needs a Mac with [Xcode](https://developer.apple.com/xcode/).
 
 ```bash
-npx expo run:ios
+npx expo run:ios            # iOS Simulator
+npx expo run:ios --device   # iPhone connected by cable
 ```
 
+To install on your own iPhone, a free Apple ID is enough for signing (pick your team in Xcode when asked, and turn on Developer Mode on the phone). Apps signed with a free Apple ID stop opening after 7 days; run the command again to reinstall.
+
 The first run generates the native `android/` or `ios/` folder and compiles the app, which takes a few minutes. Later runs are faster. Once the app is installed, you can start only the JavaScript dev server with `npx expo start` and reopen the app.
+
+If you only want to use the app on an Android phone, you can also build an APK and install it directly; see [Build an installable app](#build-an-installable-app).
 
 #### Tests
 
@@ -146,15 +164,11 @@ Splitmate 是一个离线 AA 记账 App，支持 iOS 和 Android。建一个账�
 
 ### 本地运行
 
-#### 环境要求
+可以在真机上运行，也可以在模拟器上运行。
 
-- Node.js `>= 20.19.4`（Node 22 可用）
-- Android：安装 [Android Studio](https://developer.android.com/studio) 并准备一个模拟器，或一台打开了 USB 调试的 Android 手机
-- iOS：一台装有 [Xcode](https://developer.apple.com/xcode/) 和 iOS 模拟器的 Mac
+#### 安装依赖
 
-App 用到了原生模块（例如 `react-native-keyboard-controller`），所以请用 `expo run` 以开发构建的方式运行，而不是用 Expo Go。
-
-#### 步骤
+需要 Node.js `>= 20.19.4`（Node 22 可用）。
 
 ```bash
 git clone https://github.com/wxl-922/splitmate.git
@@ -162,19 +176,41 @@ cd splitmate/apps/mobile
 npm install
 ```
 
-Android（模拟器或已连接的手机）：
+#### 方式一：Expo Go（最快，不需要 Android Studio 或 Xcode）
+
+1. 在手机上安装 **Expo Go**。项目使用的是 **Expo SDK 54**，所以需要支持 SDK 54 的 Expo Go 版本。
+2. 启动开发服务器：
+
+   ```bash
+   npx expo start
+   ```
+
+3. 手机和电脑连同一个 Wi-Fi，扫描终端里的二维码：Android 用 Expo Go 扫，iPhone 用系统相机扫。
+
+应用商店里的 Expo Go 一般只支持最新的 Expo SDK，可能打不开这个项目。Android 可以从 [expo.dev/go](https://expo.dev/go) 下载对应 SDK 54 的 Expo Go 安装包；iPhone 真机装不了旧版 Expo Go，请用方式二。
+
+#### 方式二：开发构建（真机或模拟器）
+
+这种方式会把 App 本身编译出来再安装，和 Expo Go 的版本无关。
+
+**Android** 需要安装 [Android Studio](https://developer.android.com/studio)。连接一台打开了 USB 调试的手机，或者启动一个模拟器，然后运行：
 
 ```bash
 npx expo run:android
 ```
 
-iOS（模拟器，仅 macOS）：
+**iOS** 需要一台装有 [Xcode](https://developer.apple.com/xcode/) 的 Mac。
 
 ```bash
-npx expo run:ios
+npx expo run:ios            # iOS 模拟器
+npx expo run:ios --device   # 用数据线连接的 iPhone
 ```
 
+装到自己的 iPhone 上，用免费的 Apple ID 签名就够了（按提示在 Xcode 里选择你的 Team，并在手机上打开「开发者模式」）。用免费 Apple ID 签名的 App 7 天后会打不开，重新运行一次命令就能再装上。
+
 第一次运行会生成原生的 `android/` 或 `ios/` 目录并编译 App，需要几分钟，之后会快很多。App 装好以后，也可以只用 `npx expo start` 启动 JavaScript 开发服务器，再打开 App。
+
+如果只是想在 Android 手机上用，也可以直接打一个 APK 安装，见 [打包安装包](#打包安装包)。
 
 #### 测试
 
