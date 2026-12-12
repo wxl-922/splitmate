@@ -5,6 +5,7 @@ import {
   normalizeAiSettings,
 } from '../lib/aiSettings';
 import type { ParsedBillCreationDraft } from '../lib/expenseParser';
+import { centsToInput, parseAmountInput } from '../lib/money';
 
 import { loadStoredAiSettings } from './aiSettingsStore';
 import { BILL_PARSER_SYSTEM_PROMPT } from './billParserPrompt';
@@ -191,16 +192,51 @@ function parsePromptDate(value: string | undefined) {
   return date.getTime();
 }
 
+// The keypad's limit: 9,999,999.99.
+const MAX_AMOUNT = 9999999.99;
+
+/** Whole cents for an amount from the model; read from three decimals so float noise rounds away. */
+function amountToCents(value: number) {
+  return parseAmountInput(value.toFixed(3));
+}
+
+function formatCentsText(cents: number) {
+  return centsToInput(cents).replace(/\.00$/u, '').replace(/(\.\d)0$/u, '$1');
+}
+
 function formatAmountText(value: number | null) {
   if (value === null || !Number.isFinite(value)) {
     return undefined;
   }
 
-  return value.toFixed(2).replace(/\.00$/u, '').replace(/(\.\d)0$/u, '$1');
+  return formatCentsText(amountToCents(value));
+}
+
+/**
+ * The total the model gave, or else what the payers add up to when every payer has an amount.
+ * The prompt asks the model to fill it in that way, but a missing total would zero the whole bill.
+ */
+function resolveTotalAmountText(result: AiBillParseResult) {
+  if (result.totalAmount !== null) {
+    return formatAmountText(result.totalAmount);
+  }
+
+  const payerAmounts = result.paidBy.map((participant) => participant.amount);
+
+  if (payerAmounts.length === 0 || payerAmounts.some((amount) => amount === null)) {
+    return undefined;
+  }
+
+  const totalCents = payerAmounts.reduce<number>(
+    (total, amount) => total + amountToCents(amount as number),
+    0
+  );
+
+  return totalCents > 0 ? formatCentsText(totalCents) : undefined;
 }
 
 function aiResultToDraft(result: AiBillParseResult): ParsedBillCreationDraft {
-  const totalAmountText = formatAmountText(result.totalAmount);
+  const totalAmountText = resolveTotalAmountText(result);
   const billDate = parsePromptDate(result.date);
 
   return {
@@ -236,11 +272,18 @@ function parseRequiredNumberOrNull(value: unknown, fieldName: string) {
     return null;
   }
 
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`AI returned invalid bill JSON: ${fieldName} must be a number or null.`);
   }
 
-  throw new Error(`AI returned invalid bill JSON: ${fieldName} must be a number or null.`);
+  // A negative amount would lose its sign on the way into the amount field.
+  if (value < 0 || value > MAX_AMOUNT) {
+    throw new Error(
+      `AI returned invalid bill JSON: ${fieldName} must be between 0 and ${MAX_AMOUNT}.`
+    );
+  }
+
+  return value;
 }
 
 function parseAiBillParticipants(value: unknown, fieldName: string) {

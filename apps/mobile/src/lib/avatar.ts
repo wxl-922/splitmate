@@ -10,6 +10,11 @@ export function createLetterAvatar(color: AvatarColor) {
 
 /** The background of a letter avatar, or null when the avatar is an emoji. */
 export function getAvatarBackground(avatar: string) {
+  // Nothing stored means the default avatar: the initial on blue.
+  if (!avatar.trim()) {
+    return AVATAR_COLORS.blue;
+  }
+
   if (!avatar.startsWith(LETTER_PREFIX)) {
     return null;
   }

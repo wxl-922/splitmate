@@ -314,4 +314,30 @@ export function initializeDatabase() {
       UPDATE bills SET bill_date = created_at WHERE bill_date IS NULL;
     `);
   }
+
+  addUniqueAllocationIndexesIfNeeded();
+}
+
+// One payment row and one share row per member per bill: a second row would count the member's
+// money twice in every balance. The app never writes duplicates; any left over keep the first row.
+function addUniqueAllocationIndexesIfNeeded() {
+  for (const table of ['bill_payments', 'bill_shares']) {
+    const indexName = `${table}_bill_member_unique`;
+    const existingIndex = database.getFirstSync<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?`,
+      [indexName]
+    );
+
+    if (existingIndex) {
+      continue;
+    }
+
+    database.withTransactionSync(() => {
+      database.execSync(`
+        DELETE FROM ${table}
+        WHERE rowid NOT IN (SELECT MIN(rowid) FROM ${table} GROUP BY bill_id, member_id);
+        CREATE UNIQUE INDEX ${indexName} ON ${table} (bill_id, member_id);
+      `);
+    });
+  }
 }

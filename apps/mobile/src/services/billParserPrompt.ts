@@ -112,7 +112,8 @@ export const BILL_PARSER_SYSTEM_PROMPT = `你是一个账单解析助手。你�
   baseCents = Math.floor(totalCents / 参与人数)
   remainder = totalCents % 参与人数
   每个参与者先分到 baseCents。
-  如果 remainder > 0，可以随机选择 remainder 个参与者，每人多承担 1 cent。
+  如果 remainder > 0，按参与者在 groupMembers 中的先后顺序，排在最前面的 remainder 个参与者每人多承担 1 cent，不要随机选择。
+  例如 groupMembers 是 ["张三", "李四", "王五"]，三人平分 100 -> 张三 33.34，李四 33.33，王五 33.33。
 
 - 如果有特殊分摊规则，则先计算已指定成员的金额：
   1. 固定金额直接转成 cents；
@@ -120,7 +121,7 @@ export const BILL_PARSER_SYSTEM_PROMPT = `你是一个账单解析助手。你�
   3. specifiedCents = 所有已指定成员承担金额的总和；
   4. remainingCents = totalCents - specifiedCents；
   5. remainingCents 再由其他参与者平均分摊；
-  6. 如果 remainingCents 不能整除，可以随机选择部分其他参与者每人多承担 1 cent。
+  6. 如果 remainingCents 不能整除，同样按 groupMembers 中的先后顺序，排在最前面的其他参与者每人多承担 1 cent，不要随机选择。
 
 - 最后再把 cents 转回金额 number，保留两位小数。
 

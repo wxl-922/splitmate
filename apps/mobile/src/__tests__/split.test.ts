@@ -79,17 +79,14 @@ describe('rebalanceAllocations', () => {
     expect(sum(allocations.map((entry) => entry.amountCents))).toBe(10000);
   });
 
-  it('reduces manual overflow instead of allowing paid or shared totals above the bill total', () => {
+  it('keeps manual amounts over the bill total instead of trimming them', () => {
     const allocations = rebalanceAllocations(
       [editable('a', 0, 8000, true), editable('b', 1, 5000, true), editable('c', 2)],
-      10000,
-      'b'
+      10000
     );
 
-    expect(sum(allocations.map((entry) => entry.amountCents))).toBe(10000);
-    expect(allocations.find((entry) => entry.memberId === 'b')?.amountCents).toBe(2000);
-    expect(allocations.find((entry) => entry.memberId === 'a')?.amountCents).toBe(8000);
-    expect(allocations.find((entry) => entry.memberId === 'c')?.amountCents).toBe(0);
+    expect(allocations.map((entry) => entry.amountCents)).toEqual([8000, 5000, 0]);
+    expect(sum(allocations.map((entry) => entry.amountCents))).toBe(13000);
   });
 
   it('allows an all-manual draft to be temporarily unbalanced while editing multiple amounts', () => {
@@ -102,17 +99,13 @@ describe('rebalanceAllocations', () => {
       startingEntries.map((entry) =>
         entry.memberId === 'b' ? { ...entry, amountCents: 700 } : entry
       ),
-      2000,
-      'b',
-      { allowManualImbalance: true }
+      2000
     );
     const afterEditingC = rebalanceAllocations(
       afterEditingB.map((entry) =>
         entry.memberId === 'c' ? { ...entry, amountCents: 300 } : entry
       ),
-      2000,
-      'c',
-      { allowManualImbalance: true }
+      2000
     );
 
     expect(afterEditingB.map((entry) => entry.amountCents)).toEqual([1000, 700, 200]);

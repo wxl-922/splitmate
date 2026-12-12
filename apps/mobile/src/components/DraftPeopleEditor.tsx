@@ -1,4 +1,5 @@
 import { createId } from '../lib/id';
+import { findDraftPersonError } from '../lib/people';
 import { useSplitmate } from '../state/SplitmateProvider';
 import type { Person } from '../types';
 import type { PersonInput } from './MemberSheet';
@@ -14,17 +15,14 @@ export function DraftPeopleEditor({ people, onChange }: DraftPeopleEditorProps) 
   const { copy } = useSplitmate();
 
   function handleSave({ id, name, avatar }: PersonInput) {
-    if (!name) {
-      return copy.alertMemberNameNeededBody;
-    }
-
-    const isDuplicate = people.some(
-      (person) =>
-        person.id !== id && person.name.toLocaleLowerCase() === name.toLocaleLowerCase()
+    const error = findDraftPersonError(
+      people,
+      { id, name },
+      { nameNeeded: copy.alertMemberNameNeededBody, duplicate: copy.alertDuplicateMemberNameBody }
     );
 
-    if (isDuplicate) {
-      return copy.alertDuplicateMemberNameBody;
+    if (error) {
+      return error;
     }
 
     onChange(

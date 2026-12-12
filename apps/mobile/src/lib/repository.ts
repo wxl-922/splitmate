@@ -1,6 +1,8 @@
+import { DEFAULT_AVATAR } from './avatar';
 import { getDatabase } from './database';
 import { createId } from './id';
 import { centsToInput } from './money';
+import { isSameName } from './people';
 import { rebalanceAllocations, resetAllocationsEven } from './split';
 import { buildMemberBalances, minimizeTransfers } from './settlement';
 import type {
@@ -296,6 +298,22 @@ function countPendingTransfersByGroup() {
   );
 }
 
+/** Names are checked by the screens first; this keeps an empty one out of the database regardless. */
+function requireName(name: string) {
+  const trimmedName = name.trim();
+
+  if (!trimmedName) {
+    throw new Error('A name is required.');
+  }
+
+  return trimmedName;
+}
+
+/** Whether a name is taken among these rows, comparing names the way people would read them. */
+function hasSameName(rows: Array<{ name: string }>, name: string) {
+  return rows.some((row) => isSameName(row.name, name));
+}
+
 export function listGroups() {
   const database = getDatabase();
   const pendingTransferCounts = countPendingTransfersByGroup();
@@ -336,7 +354,7 @@ export function createGroup(name: string) {
   const now = Date.now();
   const group: Group = {
     id: createId('group'),
-    name: name.trim(),
+    name: requireName(name),
     createdAt: now,
     updatedAt: now,
   };
@@ -387,7 +405,7 @@ export function createSavedGroup(name: string) {
   const now = Date.now();
   const group: SavedGroup = {
     id: createId('saved_group'),
-    name: name.trim(),
+    name: requireName(name),
     createdAt: now,
     updatedAt: now,
   };
@@ -401,23 +419,11 @@ export function createSavedGroup(name: string) {
 }
 
 export function savedGroupNameExists(name: string, excludeSavedGroupId?: string) {
-  const normalizedName = name.trim().toLocaleLowerCase();
+  const rows = getDatabase().getAllSync<{ id: string; name: string }>(
+    `SELECT id, name FROM saved_groups`
+  );
 
-  if (!normalizedName) {
-    return false;
-  }
-
-  const row = excludeSavedGroupId
-    ? getDatabase().getFirstSync<{ id: string }>(
-        `SELECT id FROM saved_groups WHERE lower(trim(name)) = ? AND id != ? LIMIT 1`,
-        [normalizedName, excludeSavedGroupId]
-      )
-    : getDatabase().getFirstSync<{ id: string }>(
-        `SELECT id FROM saved_groups WHERE lower(trim(name)) = ? LIMIT 1`,
-        [normalizedName]
-      );
-
-  return Boolean(row);
+  return hasSameName(rows.filter((row) => row.id !== excludeSavedGroupId), name);
 }
 
 export function getSavedGroupDetail(savedGroupId: string) {
@@ -453,7 +459,7 @@ export function getSavedGroupDetail(savedGroupId: string) {
 export function updateSavedGroup(savedGroupId: string, name: string) {
   getDatabase().runSync(
     `UPDATE saved_groups SET name = ?, updated_at = ? WHERE id = ?`,
-    [name.trim(), Date.now(), savedGroupId]
+    [requireName(name), Date.now(), savedGroupId]
   );
 }
 
@@ -466,33 +472,12 @@ export function savedGroupMemberNameExists(
   name: string,
   excludeMemberId?: string
 ) {
-  const normalizedName = name.trim().toLocaleLowerCase();
+  const rows = getDatabase().getAllSync<{ id: string; name: string }>(
+    `SELECT id, name FROM saved_group_members WHERE saved_group_id = ?`,
+    [savedGroupId]
+  );
 
-  if (!normalizedName) {
-    return false;
-  }
-
-  const row = excludeMemberId
-    ? getDatabase().getFirstSync<{ id: string }>(
-        `
-          SELECT id
-          FROM saved_group_members
-          WHERE saved_group_id = ? AND lower(trim(name)) = ? AND id != ?
-          LIMIT 1
-        `,
-        [savedGroupId, normalizedName, excludeMemberId]
-      )
-    : getDatabase().getFirstSync<{ id: string }>(
-        `
-          SELECT id
-          FROM saved_group_members
-          WHERE saved_group_id = ? AND lower(trim(name)) = ?
-          LIMIT 1
-        `,
-        [savedGroupId, normalizedName]
-      );
-
-  return Boolean(row);
+  return hasSameName(rows.filter((row) => row.id !== excludeMemberId), name);
 }
 
 export function createSavedGroupMember(savedGroupId: string, name: string, avatar: string) {
@@ -515,7 +500,7 @@ export function createSavedGroupMember(savedGroupId: string, name: string, avata
           (id, saved_group_id, name, avatar, sort_order, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
       `,
-      [createId('saved_member'), savedGroupId, name.trim(), avatar.trim() || '🙂', sortOrder, now, now]
+      [createId('saved_member'), savedGroupId, requireName(name), avatar.trim() || DEFAULT_AVATAR, sortOrder, now, now]
     );
     database.runSync(`UPDATE saved_groups SET updated_at = ? WHERE id = ?`, [now, savedGroupId]);
   });
@@ -537,7 +522,7 @@ export function updateSavedGroupMember(
         SET name = ?, avatar = ?, updated_at = ?
         WHERE id = ? AND saved_group_id = ?
       `,
-      [name.trim(), avatar.trim() || '🙂', now, memberId, savedGroupId]
+      [requireName(name), avatar.trim() || DEFAULT_AVATAR, now, memberId, savedGroupId]
     );
     database.runSync(`UPDATE saved_groups SET updated_at = ? WHERE id = ?`, [now, savedGroupId]);
   });
@@ -565,74 +550,24 @@ export function updateGroup(groupId: string, name: string) {
       SET name = ?, updated_at = ?
       WHERE id = ?
     `,
-    [name.trim(), now, groupId]
+    [requireName(name), now, groupId]
   );
 }
 
+// Compared in JavaScript: SQLite's lower() only folds ASCII, so "Émile" and "émile" would differ.
 export function groupNameExists(name: string, excludeGroupId?: string) {
-  const database = getDatabase();
-  const normalizedName = name.trim().toLocaleLowerCase();
+  const rows = getDatabase().getAllSync<{ id: string; name: string }>(`SELECT id, name FROM groups`);
 
-  if (!normalizedName) {
-    return false;
-  }
-
-  const existingGroup = excludeGroupId
-    ? database.getFirstSync<{ id: string }>(
-        `
-          SELECT id
-          FROM groups
-          WHERE lower(trim(name)) = ?
-            AND id != ?
-          LIMIT 1
-        `,
-        [normalizedName, excludeGroupId]
-      )
-    : database.getFirstSync<{ id: string }>(
-        `
-          SELECT id
-          FROM groups
-          WHERE lower(trim(name)) = ?
-          LIMIT 1
-        `,
-        [normalizedName]
-      );
-
-  return Boolean(existingGroup);
+  return hasSameName(rows.filter((row) => row.id !== excludeGroupId), name);
 }
 
 export function memberNameExists(groupId: string, name: string, excludeMemberId?: string) {
-  const database = getDatabase();
-  const normalizedName = name.trim().toLocaleLowerCase();
+  const rows = getDatabase().getAllSync<{ id: string; name: string }>(
+    `SELECT id, name FROM members WHERE group_id = ?`,
+    [groupId]
+  );
 
-  if (!normalizedName) {
-    return false;
-  }
-
-  const existingMember = excludeMemberId
-    ? database.getFirstSync<{ id: string }>(
-        `
-          SELECT id
-          FROM members
-          WHERE group_id = ?
-            AND lower(trim(name)) = ?
-            AND id != ?
-          LIMIT 1
-        `,
-        [groupId, normalizedName, excludeMemberId]
-      )
-    : database.getFirstSync<{ id: string }>(
-        `
-          SELECT id
-          FROM members
-          WHERE group_id = ?
-            AND lower(trim(name)) = ?
-          LIMIT 1
-        `,
-        [groupId, normalizedName]
-      );
-
-  return Boolean(existingMember);
+  return hasSameName(rows.filter((row) => row.id !== excludeMemberId), name);
 }
 
 export function createMember(groupId: string, name: string, avatar: string) {
@@ -650,8 +585,8 @@ export function createMember(groupId: string, name: string, avatar: string) {
   const member: Member = {
     id: createId('member'),
     groupId,
-    name: name.trim(),
-    avatar: avatar.trim() || '🙂',
+    name: requireName(name),
+    avatar: avatar.trim() || DEFAULT_AVATAR,
     sortOrder: nextSortOrderRow?.next_sort_order ?? 0,
     createdAt: now,
     updatedAt: now,
@@ -688,7 +623,7 @@ export function updateMember(memberId: string, groupId: string, name: string, av
       SET name = ?, avatar = ?, updated_at = ?
       WHERE id = ? AND group_id = ?
     `,
-    [name.trim(), avatar.trim() || '🙂', now, memberId, groupId]
+    [requireName(name), avatar.trim() || DEFAULT_AVATAR, now, memberId, groupId]
   );
 
   database.runSync(`UPDATE groups SET updated_at = ? WHERE id = ?`, [now, groupId]);
@@ -1001,6 +936,17 @@ export function buildBillDraft(groupId: string, billId?: string) {
 }
 
 export function saveBill(draft: BillDraft) {
+  const billName = requireName(draft.name);
+
+  for (const entries of [draft.payments, draft.shares]) {
+    const memberIds = entries.map((entry) => entry.memberId);
+
+    // Two rows for one member would count their money twice in every balance.
+    if (new Set(memberIds).size !== memberIds.length) {
+      throw new Error('A bill lists the same member more than once.');
+    }
+  }
+
   const database = getDatabase();
   const now = Date.now();
   const billId = draft.billId ?? createId('bill');
@@ -1013,7 +959,7 @@ export function saveBill(draft: BillDraft) {
           SET name = ?, total_cents = ?, bill_date = ?, updated_at = ?
           WHERE id = ?
         `,
-        [draft.name.trim(), draft.totalCents, draft.billDate, now, billId]
+        [billName, draft.totalCents, draft.billDate, now, billId]
       );
       database.runSync(`DELETE FROM bill_payments WHERE bill_id = ?`, [billId]);
       database.runSync(`DELETE FROM bill_shares WHERE bill_id = ?`, [billId]);
@@ -1023,7 +969,7 @@ export function saveBill(draft: BillDraft) {
           INSERT INTO bills (id, group_id, name, total_cents, bill_date, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?)
         `,
-        [billId, draft.groupId, draft.name.trim(), draft.totalCents, draft.billDate, now, now]
+        [billId, draft.groupId, billName, draft.totalCents, draft.billDate, now, now]
       );
     }
 

@@ -20,8 +20,10 @@ export function splitEvenly(
     return allocations;
   }
 
-  const baseAmount = Math.floor(totalCents / count);
-  let remainder = totalCents % count;
+  // A negative total has nothing to share out; bills that small are refused before saving anyway.
+  const shareableCents = Math.max(0, totalCents);
+  const baseAmount = Math.floor(shareableCents / count);
+  let remainder = shareableCents % count;
 
   for (const entry of sortedEntries) {
     const extraCent = remainder > 0 ? 1 : 0;
@@ -32,89 +34,26 @@ export function splitEvenly(
   return allocations;
 }
 
-function reduceOverflow(
-  candidates: EditableAllocation[],
-  overflow: number,
-  preferredMemberId?: string
-) {
-  const orderedCandidates = [
-    ...candidates.filter((entry) => entry.memberId === preferredMemberId),
-    ...sortByOrder(candidates.filter((entry) => entry.memberId !== preferredMemberId)).reverse(),
-  ];
-
-  let remainingOverflow = overflow;
-
-  for (const entry of orderedCandidates) {
-    if (remainingOverflow <= 0) {
-      break;
-    }
-
-    const reduction = Math.min(entry.amountCents, remainingOverflow);
-    entry.amountCents -= reduction;
-    remainingOverflow -= reduction;
-  }
-}
-
-export function rebalanceAllocations(
-  entries: EditableAllocation[],
-  totalCents: number,
-  preferredMemberId?: string,
-  options: { allowManualImbalance?: boolean } = {}
-) {
+/**
+ * Fills in the automatic members: they share whatever the manual amounts leave of the total, or get
+ * nothing when the manual amounts use it up. Manual amounts (typed by someone, or given by the AI) are
+ * never changed, even when they miss or exceed the total: the editor shows the difference and will
+ * not save, instead of quietly changing someone's amount. Excluded members hold nothing.
+ */
+export function rebalanceAllocations(entries: EditableAllocation[], totalCents: number) {
   const nextEntries = entries.map((entry) => ({
     ...entry,
     amountCents: entry.included ? Math.max(0, entry.amountCents) : 0,
     isManual: entry.included ? entry.isManual : false,
   }));
-
-  const includedEntries = sortByOrder(nextEntries.filter((entry) => entry.included));
-
-  if (includedEntries.length === 0) {
-    return nextEntries;
-  }
-
-  const manualEntries = includedEntries.filter((entry) => entry.isManual);
+  const includedEntries = nextEntries.filter((entry) => entry.included);
+  const manualTotal = sumAmounts(includedEntries.filter((entry) => entry.isManual));
   const autoEntries = includedEntries.filter((entry) => !entry.isManual);
+  const evenAllocations = splitEvenly(Math.max(0, totalCents - manualTotal), autoEntries);
 
-  if (autoEntries.length > 0) {
-    const manualTotal = sumAmounts(manualEntries);
-
-    if (manualTotal > totalCents) {
-      reduceOverflow(manualEntries, manualTotal - totalCents, preferredMemberId);
-    }
-
-    const nextManualTotal = sumAmounts(manualEntries);
-    const evenAllocations = splitEvenly(
-      Math.max(0, totalCents - nextManualTotal),
-      autoEntries.map((entry) => ({
-        memberId: entry.memberId,
-        sortOrder: entry.sortOrder,
-      }))
-    );
-
-    for (const entry of autoEntries) {
-      entry.amountCents = evenAllocations.get(entry.memberId) ?? 0;
-    }
-
-    return nextEntries;
+  for (const entry of autoEntries) {
+    entry.amountCents = evenAllocations.get(entry.memberId) ?? 0;
   }
-
-  if (options.allowManualImbalance) {
-    return nextEntries;
-  }
-
-  const targetEntry =
-    includedEntries.find((entry) => entry.memberId === preferredMemberId) ??
-    includedEntries[includedEntries.length - 1];
-  const otherEntries = includedEntries.filter((entry) => entry.memberId !== targetEntry.memberId);
-  const otherTotal = sumAmounts(otherEntries);
-
-  if (otherTotal > totalCents) {
-    reduceOverflow(otherEntries, otherTotal - totalCents);
-  }
-
-  const nextOtherTotal = sumAmounts(otherEntries);
-  targetEntry.amountCents = Math.max(0, totalCents - nextOtherTotal);
 
   return nextEntries;
 }

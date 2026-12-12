@@ -8,6 +8,7 @@ import { NameField } from '../components/NameField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenScaffold } from '../components/ScreenScaffold';
 import { SectionHeader } from '../components/SectionHeader';
+import { isGroupInList, togglePeopleFromGroup } from '../lib/people';
 import type { RootStackParamList } from '../navigation/types';
 import { useSplitmate } from '../state/SplitmateProvider';
 import { useColors } from '../state/ThemeProvider';
@@ -16,10 +17,6 @@ import { useStyles } from './CreateBillGroupScreen.styles';
 
 type CreateBillGroupScreenProps = StackScreenProps<RootStackParamList, 'CreateBillGroup'>;
 
-function normalizeName(person: Person) {
-  return person.name.trim().toLocaleLowerCase();
-}
-
 export function CreateBillGroupScreen({ navigation }: CreateBillGroupScreenProps) {
   const colors = useColors();
   const styles = useStyles();
@@ -27,23 +24,17 @@ export function CreateBillGroupScreen({ navigation }: CreateBillGroupScreenProps
   const [members, setMembers] = useState<Person[]>([]);
   const { savedGroups, createGroupWithMembers, copy } = useSplitmate();
   const savedGroupsWithMembers = savedGroups.filter((group) => group.members.length > 0);
-  const memberNames = new Set(members.map(normalizeName));
 
   function isGroupAdded(group: SavedGroupSummary) {
-    return group.members.every((member) => memberNames.has(normalizeName(member)));
+    return isGroupInList(members, group.members);
   }
 
   function handleToggleGroup(group: SavedGroupSummary) {
-    if (isGroupAdded(group)) {
-      const namesToRemove = new Set(group.members.map(normalizeName));
-      setMembers(members.filter((member) => !namesToRemove.has(normalizeName(member))));
-      return;
-    }
+    const otherAddedGroups = savedGroupsWithMembers
+      .filter((other) => other.id !== group.id && isGroupAdded(other))
+      .map((other) => other.members);
 
-    const newMembers = group.members
-      .filter((member) => !memberNames.has(normalizeName(member)))
-      .map(({ id, name: memberName, avatar }) => ({ id, name: memberName, avatar }));
-    setMembers([...members, ...newMembers]);
+    setMembers(togglePeopleFromGroup(members, group.members, otherAddedGroups));
   }
 
   function handleCreate() {

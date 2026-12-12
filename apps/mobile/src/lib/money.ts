@@ -9,18 +9,23 @@ export function sanitizeAmountInput(value: string) {
   return whole;
 }
 
+/**
+ * Reads typed dollars as whole cents. The digits are read as text rather than as a float, so
+ * "1.005" rounds half up to 101 instead of falling to 100 (1.005 * 100 is 100.4999… in floating point).
+ */
 export function parseAmountInput(value: string) {
-  if (!value.trim()) {
+  const match = value.trim().match(/^(\d*)(?:\.(\d*))?/);
+  const whole = match?.[1] ?? '';
+  const fraction = match?.[2] ?? '';
+
+  if (!whole && !fraction) {
     return 0;
   }
 
-  const numericValue = Number.parseFloat(value);
+  const cents = Number(whole || '0') * 100 + Number(fraction.slice(0, 2).padEnd(2, '0'));
+  const roundsUp = Number(fraction[2] ?? '0') >= 5;
 
-  if (!Number.isFinite(numericValue) || numericValue < 0) {
-    return 0;
-  }
-
-  return Math.round(numericValue * 100);
+  return Number.isSafeInteger(cents) ? cents + (roundsUp ? 1 : 0) : 0;
 }
 
 export function formatCents(cents: number) {

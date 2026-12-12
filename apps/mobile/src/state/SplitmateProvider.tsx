@@ -6,7 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getCopy } from '../i18n';
 import type { AppCopy, AppLanguage } from '../i18n';
 import { getAppSetting, initializeDatabase, setAppSetting } from '../lib/database';
+import { validateDraft } from '../lib/billValidation';
 import { showDialog } from '../lib/dialog';
+import { uniquePeople } from '../lib/people';
 import { centsToInput, parseAmountInput, sanitizeAmountInput } from '../lib/money';
 import {
   buildBillDraft,
@@ -35,7 +37,6 @@ import type {
   Person,
   SavedGroupSummary,
 } from '../types';
-import { sumIncluded } from '../utils/display';
 import { useSharedStyles } from '../styles/sharedStyles';
 
 type AllocationSectionName = 'payments' | 'shares';
@@ -109,33 +110,6 @@ function syncAllocationInputs(
   }));
 }
 
-function validateDraft(draft: BillDraft, copy: AppCopy) {
-  if (!draft.name.trim()) {
-    return copy.validationBillNameRequired;
-  }
-
-  if (draft.totalCents <= 0) {
-    return copy.validationTotalRequired;
-  }
-
-  const paymentCount = draft.payments.filter((entry) => entry.included).length;
-  const shareCount = draft.shares.filter((entry) => entry.included).length;
-
-  if (paymentCount === 0 || shareCount === 0) {
-    return copy.validationParticipantsRequired;
-  }
-
-  if (sumIncluded(draft.payments) !== draft.totalCents) {
-    return copy.validationPaymentsMismatch;
-  }
-
-  if (sumIncluded(draft.shares) !== draft.totalCents) {
-    return copy.validationSharesMismatch;
-  }
-
-  return null;
-}
-
 export function SplitmateProvider({ children }: { children: ReactNode }) {
   const styles = useSharedStyles();
   const [isReady, setIsReady] = useState(false);
@@ -201,7 +175,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
 
     const group = createGroup(trimmedName);
 
-    for (const member of members) {
+    for (const member of uniquePeople(members)) {
       createMember(group.id, member.name, member.avatar);
     }
 
@@ -325,8 +299,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
             }
           : entry
       ),
-      billDraft.totalCents,
-      memberId
+      billDraft.totalCents
     );
 
     setBillDraft({
@@ -388,9 +361,7 @@ export function SplitmateProvider({ children }: { children: ReactNode }) {
             }
           : entry
       ),
-      billDraft.totalCents,
-      memberId,
-      { allowManualImbalance: true }
+      billDraft.totalCents
     );
 
     setActiveAllocationInput(nextActiveInput);
