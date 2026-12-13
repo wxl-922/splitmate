@@ -13,7 +13,7 @@ import {
   loadStoredAiSettings,
   saveStoredAiSettings,
 } from '../services/aiSettingsStore';
-import { AiRequestError, testAiConnection } from '../services/qwen';
+import { AiRequestError, forgetVerifiedAiConfig, testAiConnection } from '../services/qwen';
 import { useSplitmate } from '../state/SplitmateProvider';
 import { createThemedStyles, useColors } from '../state/ThemeProvider';
 import { describeAiError } from '../utils/aiErrors';
@@ -146,6 +146,7 @@ export function AiSettingsScreen({ navigation }: AiSettingsScreenProps) {
         style: 'destructive',
         onPress: async () => {
           await clearStoredAiSettings();
+          forgetVerifiedAiConfig();
           setApiKey('');
           setBaseUrl('');
           setModel('');

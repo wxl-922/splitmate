@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  fingerprintAiSettings,
   isCompleteAiSettings,
   isUnsupportedJsonSchemaError,
   isValidBaseUrl,
@@ -47,5 +48,22 @@ describe('AI settings helpers', () => {
     expect(isUnsupportedJsonSchemaError(400, 'Invalid json_schema')).toBe(true);
     expect(isUnsupportedJsonSchemaError(401, 'response_format')).toBe(false);
     expect(isUnsupportedJsonSchemaError(400, 'Model not found')).toBe(false);
+  });
+
+  it('fingerprints settings without containing the key, and changes with any value', () => {
+    const settings = {
+      apiKey: 'sk-secret-123456',
+      baseUrl: 'https://api.example.com/v1',
+      model: 'model-a',
+    };
+    const fingerprint = fingerprintAiSettings(settings);
+
+    expect(fingerprint).toBe(fingerprintAiSettings({ ...settings }));
+    expect(fingerprint).not.toContain('secret');
+    expect(fingerprintAiSettings({ ...settings, apiKey: 'sk-secret-123457' })).not.toBe(fingerprint);
+    expect(fingerprintAiSettings({ ...settings, model: 'model-b' })).not.toBe(fingerprint);
+    expect(fingerprintAiSettings({ ...settings, baseUrl: 'https://api.example.com/v2' })).not.toBe(
+      fingerprint
+    );
   });
 });

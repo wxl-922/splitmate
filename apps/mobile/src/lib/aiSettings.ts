@@ -49,3 +49,25 @@ export function isUnsupportedJsonSchemaError(status: number, message: string) {
 
   return /response_format|json_schema|json schema/iu.test(message);
 }
+
+/**
+ * A short, one-way tag for a set of settings, so code can tell whether they changed without
+ * keeping the API key itself in memory. cyrb53: fast and well spread; it only has to tell
+ * configurations apart, not resist attackers.
+ */
+export function fingerprintAiSettings({ apiKey, baseUrl, model }: AiSettings) {
+  const text = [baseUrl, model, apiKey].join('\n');
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}

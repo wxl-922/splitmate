@@ -1,5 +1,6 @@
 import {
   type AiSettings,
+  fingerprintAiSettings,
   isCompleteAiSettings,
   isUnsupportedJsonSchemaError,
   normalizeAiSettings,
@@ -154,11 +155,13 @@ async function getAiConfig(): Promise<AiSettings> {
 }
 
 // The configuration that last answered a request, so the AI bill screen does not check it again
-// on every visit. Kept in memory only, and it lapses as soon as any of the three values change.
+// on every visit. Kept in memory only, as a one-way tag rather than the key itself, and it lapses
+// as soon as any of the three values change.
 let verifiedConfigFingerprint: string | null = null;
 
-function fingerprintConfig(config: AiSettings) {
-  return [config.baseUrl, config.model, config.apiKey].join('\n');
+/** Forgets the configuration that last worked, so nothing of cleared settings stays in memory. */
+export function forgetVerifiedAiConfig() {
+  verifiedConfigFingerprint = null;
 }
 
 function buildChatCompletionsUrl(baseUrl: string) {
@@ -397,7 +400,7 @@ async function createQwenChatCompletion(
   }
 
   const body = (await response.json()) as QwenChatResponse;
-  verifiedConfigFingerprint = fingerprintConfig(resolvedConfig);
+  verifiedConfigFingerprint = fingerprintAiSettings(resolvedConfig);
 
   return body;
 }
@@ -434,7 +437,7 @@ export async function testAiConnection(settings: AiSettings, signal?: AbortSigna
 export async function checkAiConnection(signal?: AbortSignal) {
   const config = await getAiConfig();
 
-  if (verifiedConfigFingerprint === fingerprintConfig(config)) {
+  if (verifiedConfigFingerprint === fingerprintAiSettings(config)) {
     return;
   }
 
